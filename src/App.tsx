@@ -607,18 +607,17 @@ export default function App() {
           </section>}
           {activeAdminPage === 'students' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
             <div className="section-kicker">ACADEMY MANAGEMENT</div>
-            <h2>Registered Students</h2>
-            <p className="admin-intro">View student accounts registered with the academy.</p>
-            <label className="student-search-label">Search students<input type="search" value={studentSearch} onChange={e => setStudentSearch(e.target.value)} placeholder="Search by name or email..." /></label>
+            <div className="students-heading-row"><div><h2>Registered Students</h2><p className="admin-intro">A complete overview of student accounts registered with the academy.</p></div><span className="students-count">{academyStudents.length} TOTAL</span></div>
+            <label className="student-search-label">Search students<input type="search" value={studentSearch} onChange={e => setStudentSearch(e.target.value)} placeholder="Search name, email or phone..." /></label>
             {studentsNotice && <p className="admin-notice" role="status">{studentsNotice}</p>}
             {studentsLoading ? <p className="admin-empty-lessons">Loading student accounts…</p> : (() => {
-              const filteredStudents = academyStudents.filter((student: any) => (student.full_name || '').toLowerCase().includes(studentSearch.toLowerCase()) || (student.email || '').toLowerCase().includes(studentSearch.toLowerCase()))
-              return filteredStudents.length ? <div className="admin-existing-lessons">
-                <div className="admin-existing-info"><strong>{filteredStudents.length} student{filteredStudents.length === 1 ? '' : 's'} found</strong></div>
-                {filteredStudents.map((student: any) => <article className="admin-existing-lesson" key={student.id}>
-                  <div className="admin-existing-info"><strong>{student.full_name || 'Name not provided'}</strong><span>{student.email}</span><small>{student.phone || 'No phone added'} · Joined {student.created_at ? new Date(student.created_at).toLocaleDateString() : 'Date unavailable'}</small></div>
-                </article>)}
-              </div> : <p className="admin-empty-lessons">{studentSearch ? 'No students match your search.' : 'No student accounts have registered yet.'}</p>
+              const filteredStudents = academyStudents.filter((student: any) => [student.full_name, student.email, student.phone].some(value => String(value || '').toLowerCase().includes(studentSearch.toLowerCase())))
+              return <div className="students-table-wrap"><table className="students-table">
+                <thead><tr><th>#</th><th>Student name</th><th>Email address</th><th>Phone number</th><th>Registration date</th></tr></thead>
+                <tbody>{filteredStudents.map((student: any, index: number) => <tr key={student.id}><td>{String(index + 1).padStart(2, '0')}</td><td><strong>{student.full_name || 'Name not provided'}</strong></td><td>{student.email || '—'}</td><td>{student.phone || 'Not provided'}</td><td>{student.created_at ? new Date(student.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td></tr>)}
+                  {!filteredStudents.length && <tr><td colSpan={5} className="students-empty-cell">{studentSearch ? 'No students match your search.' : 'No student accounts have registered yet.'}</td></tr>}
+                </tbody>
+              </table></div>
             })()}
           </section>}
           {['teachers', 'enrollments', 'settings'].includes(activeAdminPage) && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
