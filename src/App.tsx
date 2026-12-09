@@ -224,7 +224,7 @@ export default function App() {
             <article className="dashboard-card"><span><CalendarDays size={21} /></span><h3>Class Schedule</h3><p>Your upcoming live classes and lesson timings will be shown here.</p><small>SCHEDULE</small></article>
             <article className="dashboard-card"><span><ShieldCheck size={21} /></span><h3>Attendance</h3><p>Keep track of your class attendance and participation.</p><small>RECORD</small></article>
             <article className="dashboard-card"><span><GraduationCap size={21} /></span><h3>Learning Progress</h3><p>Follow your lesson completion and progress through each course.</p><small>PROGRESS</small></article>
-          </div>
+          </div>}
           <div className="dashboard-note"><MoonStar size={19} /><p><strong>You're all set.</strong> Your account is active. Course content and class details will appear here as soon as the academy team sets up your enrolment.</p></div>
         </main>
         <footer className="dashboard-footer">© {new Date().getFullYear()} Islamic Academy · Knowledge • Faith • Growth</footer>
