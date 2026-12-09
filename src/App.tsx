@@ -35,6 +35,7 @@ export default function App() {
   const [myCourses, setMyCourses] = useState<any[]>([])
   const [coursesLoading, setCoursesLoading] = useState(true)
   const [coursesNotice, setCoursesNotice] = useState('')
+  const [selectedCourse, setSelectedCourse] = useState<any>(null)
 
   useEffect(() => {
     if (!supabase) return
@@ -207,10 +208,18 @@ export default function App() {
             </form> : <div className="profile-details"><div><small>FULL NAME</small><strong>{profileName || studentName}</strong></div><div><small>PHONE NUMBER</small><strong>{profilePhone || 'Not added'}</strong></div><span className="student-status"><span /> Student account</span></div>}
             {profileNotice && <p className="profile-notice" role="status">{profileNotice}</p>}
           </section>
-          <div className="dashboard-section-heading"><div><div className="section-kicker">YOUR ACADEMIC OVERVIEW</div><h2>My learning</h2></div></div>
-          <div className="dashboard-grid">
+          <div className="dashboard-section-heading"><div><div className="section-kicker">YOUR ACADEMIC OVERVIEW</div><h2>{selectedCourse ? selectedCourse.title : 'My learning'}</h2></div></div>
+          {selectedCourse ? <section className="course-detail-panel">
+            <button className="course-back-button" onClick={() => setSelectedCourse(null)}>← Back to My Courses</button>
+            <div className="course-detail-icon"><BookOpen size={25} /></div>
+            <div className="section-kicker">YOUR ENROLLED COURSE</div>
+            <h2>{selectedCourse.title}</h2>
+            <p>{selectedCourse.description || 'Your course information will be provided by the academy.'}</p>
+            <span className="course-detail-status">{selectedCourse.enrollmentStatus.toUpperCase()}</span>
+            <div className="course-lessons-heading"><h3>Course lessons</h3><p>Lessons and learning materials will appear here when your teacher adds them.</p></div>
+          </section> : <div className="dashboard-grid">
             <article className="dashboard-card courses-dashboard-card"><span><BookOpen size={21} /></span><h3>My Courses</h3>
-              {coursesLoading ? <p>Loading your courses…</p> : coursesNotice ? <p>{coursesNotice}</p> : myCourses.length ? <div className="my-course-list">{myCourses.map((course: any) => <div className="my-course-item" key={course.id}><strong>{course.title}</strong><small>{course.enrollmentStatus.toUpperCase()}</small>{course.description && <p>{course.description}</p>}</div>)}</div> : <p>You are not enrolled in any courses yet. Your courses will appear here after the academy enrols you.</p>}
+              {coursesLoading ? <p>Loading your courses…</p> : coursesNotice ? <p>{coursesNotice}</p> : myCourses.length ? <div className="my-course-list">{myCourses.map((course: any) => <button type="button" className="my-course-item" key={course.id} onClick={() => setSelectedCourse(course)}><strong>{course.title}</strong><small>{course.enrollmentStatus.toUpperCase()}</small>{course.description &amp;&amp; <p>{course.description}</p>}<span className="course-open-label">Open course →</span></button>)}</div> : <p>You are not enrolled in any courses yet. Your courses will appear here after the academy enrols you.</p>}
               <small>COURSES</small></article>
             <article className="dashboard-card"><span><CalendarDays size={21} /></span><h3>Class Schedule</h3><p>Your upcoming live classes and lesson timings will be shown here.</p><small>SCHEDULE</small></article>
             <article className="dashboard-card"><span><ShieldCheck size={21} /></span><h3>Attendance</h3><p>Keep track of your class attendance and participation.</p><small>RECORD</small></article>
