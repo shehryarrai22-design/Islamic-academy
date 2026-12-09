@@ -83,3 +83,19 @@
 .teacher-heading-actions .admin-submit-button:focus-visible{outline:3px solid #d6bd83;outline-offset:3px}
 .teacher-heading-actions .admin-submit-button:active{transform:translateY(0);box-shadow:0 3px 8px #0b3d3226}
 @media(max-width:560px){.teacher-heading-actions{width:100%;justify-content:space-between;flex-wrap:wrap}.teacher-heading-actions .admin-submit-button{flex:1}}
+
+
+/* Enrollment management */
+.enrollment-table{min-width:1080px}
+.enrollment-phone{display:block;margin-top:5px;color:#89928b;font-size:9px}
+.enrollment-status{display:inline-block;padding:6px 9px;border-radius:3px;background:#f1f0e9;color:#8b7749;font-size:9px;font-weight:800;text-transform:capitalize}
+.enrollment-status-approved{background:#eaf2e9;color:#426d4b}
+.enrollment-status-rejected{background:#f8ece9;color:#a34f43}
+.enrollment-status-pending{background:#f5f0e4;color:#92763e}
+.enrollment-actions{display:flex;gap:6px;flex-wrap:wrap}
+.enrollment-actions button{border:1px solid #d9d2c1;background:#fff;color:#244638;padding:7px 9px;font-size:9px;font-weight:700;cursor:pointer}
+.enrollment-actions button:first-child{border-color:#c9ddc9;color:#426d4b}
+.enrollment-actions button:nth-child(2){border-color:#ead1ca;color:#a34f43}
+.enrollment-actions button.enrollment-remove{border-color:#dedbd2;color:#7c7770}
+.enrollment-actions button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:560px){.enrollment-management{padding:18px}.enrollment-actions{min-width:190px}}
