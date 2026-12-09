@@ -42,6 +42,8 @@ export default function App() {
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null)
   const [userRole, setUserRole] = useState('')
   const [adminCourses, setAdminCourses] = useState<any[]>([])
+  const [adminLessons, setAdminLessons] = useState<any[]>([])
+  const [editingLessonId, setEditingLessonId] = useState<string | null>(null)
   const [adminCourseId, setAdminCourseId] = useState('')
   const [lessonTitle, setLessonTitle] = useState('')
   const [lessonDescription, setLessonDescription] = useState('')
@@ -181,6 +183,84 @@ export default function App() {
       setProfileNotice(error instanceof Error ? error.message : 'Could not save profile. Please try again.')
     } finally { setProfileBusy(false) }
   }
+  useEffect(() => {
+    if (!supabase || !['admin', 'super_admin'].includes(userRole) || !adminCourseId) {
+      setAdminLessons([])
+      return
+    }
+    let active = true
+    supabase.from('lessons').select('id, title, description, content, video_url, pdf_url, sort_order, is_published')
+      .eq('course_id', adminCourseId).order('sort_order', { ascending: true })
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setAdminNotice(error.message)
+        else setAdminLessons(data || [])
+      })
+    return () => { active = false }
+  }, [userRole, adminCourseId])
+
+  function startEditLesson(lesson: any) {
+    setEditingLessonId(lesson.id)
+    setLessonTitle(lesson.title || '')
+    setLessonDescription(lesson.description || '')
+    setLessonContent(lesson.content || '')
+    setLessonVideoUrl(lesson.video_url || '')
+    setLessonPdfUrl(lesson.pdf_url || '')
+    setLessonOrder(String(lesson.sort_order ?? 0))
+    setLessonPublished(Boolean(lesson.is_published))
+    setAdminNotice('Editing lesson: ' + lesson.title)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function saveLessonChanges(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !editingLessonId) return
+    setAdminBusy(true)
+    setAdminNotice('')
+    try {
+      const { error } = await supabase.from('lessons').update({
+        title: lessonTitle.trim(), description: lessonDescription.trim() || null,
+        content: lessonContent.trim() || null, video_url: lessonVideoUrl.trim() || null,
+        pdf_url: lessonPdfUrl.trim() || null, sort_order: Math.max(0, Number(lessonOrder) || 0),
+        is_published: lessonPublished,
+      }).eq('id', editingLessonId)
+      if (error) throw error
+      setAdminNotice('Lesson updated successfully.')
+      setEditingLessonId(null)
+      setLessonTitle(''); setLessonDescription(''); setLessonContent('')
+      setLessonVideoUrl(''); setLessonPdfUrl(''); setLessonOrder('1'); setLessonPublished(true)
+      const { data } = await supabase.from('lessons').select('id, title, description, content, video_url, pdf_url, sort_order, is_published').eq('course_id', adminCourseId).order('sort_order', { ascending: true })
+      setAdminLessons(data || [])
+    } catch (error) { setAdminNotice(error instanceof Error ? error.message : 'Could not update lesson.') }
+    finally { setAdminBusy(false) }
+  }
+
+  async function deleteLesson(lesson: any) {
+    if (!supabase || !window.confirm('Delete "' + lesson.title + '"? This cannot be undone.')) return
+    setAdminBusy(true)
+    setAdminNotice('')
+    try {
+      const { error } = await supabase.from('lessons').delete().eq('id', lesson.id)
+      if (error) throw error
+      setAdminLessons(items => items.filter(item => item.id !== lesson.id))
+      setAdminNotice('Lesson deleted successfully.')
+    } catch (error) { setAdminNotice(error instanceof Error ? error.message : 'Could not delete lesson.') }
+    finally { setAdminBusy(false) }
+  }
+
+  async function toggleLessonPublished(lesson: any) {
+    if (!supabase) return
+    setAdminBusy(true)
+    setAdminNotice('')
+    try {
+      const { error } = await supabase.from('lessons').update({ is_published: !lesson.is_published }).eq('id', lesson.id)
+      if (error) throw error
+      setAdminLessons(items => items.map(item => item.id === lesson.id ? { ...item, is_published: !lesson.is_published } : item))
+      setAdminNotice(lesson.is_published ? 'Lesson unpublished.' : 'Lesson published.')
+    } catch (error) { setAdminNotice(error instanceof Error ? error.message : 'Could not change publish status.') }
+    finally { setAdminBusy(false) }
+  }
+
   async function createLesson(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase || !adminCourseId) return
@@ -199,6 +279,9 @@ export default function App() {
       })
       if (error) throw error
       setAdminNotice('Lesson created successfully.')
+      setEditingLessonId(null)
+      const { data: refreshedLessons } = await supabase.from('lessons').select('id, title, description, content, video_url, pdf_url, sort_order, is_published').eq('course_id', adminCourseId).order('sort_order', { ascending: true })
+      setAdminLessons(refreshedLessons || [])
       setLessonTitle('')
       setLessonDescription('')
       setLessonContent('')
@@ -301,8 +384,8 @@ export default function App() {
           {['admin', 'super_admin'].includes(userRole) && <section className="admin-panel">
             <div className="section-kicker">ACADEMY MANAGEMENT</div>
             <h2>Admin Panel</h2>
-            <p className="admin-intro">Create and publish lessons for your academy courses.</p>
-            <form className="admin-lesson-form" onSubmit={createLesson}>
+            <p className="admin-intro">Create, edit, publish and manage lessons for your academy courses.</p>
+            <form className="admin-lesson-form" onSubmit={editingLessonId ? saveLessonChanges : createLesson}>
               <label>Choose course
                 <select value={adminCourseId} onChange={e => setAdminCourseId(e.target.value)} required>
                   <option value="">Select a course</option>
@@ -320,9 +403,11 @@ export default function App() {
                 <label>Display order<input type="number" min="0" value={lessonOrder} onChange={e => setLessonOrder(e.target.value)} /></label>
                 <label className="admin-publish-toggle"><input type="checkbox" checked={lessonPublished} onChange={e => setLessonPublished(e.target.checked)} /> Publish lesson</label>
               </div>
-              <button className="admin-submit-button" type="submit" disabled={adminBusy || !adminCourseId}>{adminBusy ? 'Saving lesson…' : 'Create lesson'}</button>
+              <button className="admin-submit-button" type="submit" disabled={adminBusy || !adminCourseId}>{adminBusy ? 'Saving lesson…' : editingLessonId ? 'Save changes' : 'Create lesson'}</button>
+              {editingLessonId && <button className="admin-cancel-edit" type="button" onClick={() => { setEditingLessonId(null); setLessonTitle(''); setLessonDescription(''); setLessonContent(''); setLessonVideoUrl(''); setLessonPdfUrl(''); setLessonOrder('1'); setLessonPublished(true); setAdminNotice('Edit cancelled.') }}>Cancel editing</button>}
             </form>
             {adminNotice && <p className="admin-notice" role="status">{adminNotice}</p>}
+            <div className="admin-existing-lessons"><h3>Manage course lessons</h3>{adminLessons.length ? adminLessons.map((lesson: any) => <article className="admin-existing-lesson" key={lesson.id}><div className="admin-existing-info"><strong>{lesson.sort_order}. {lesson.title}</strong><span className={lesson.is_published ? 'lesson-status published' : 'lesson-status unpublished'}>{lesson.is_published ? 'Published' : 'Draft'}</span></div><div className="admin-existing-actions"><button type="button" onClick={() => startEditLesson(lesson)} disabled={adminBusy}>Edit</button><button type="button" onClick={() => toggleLessonPublished(lesson)} disabled={adminBusy}>{lesson.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteLesson(lesson)} disabled={adminBusy}>Delete</button></div></article>) : <p className="admin-empty-lessons">No lessons have been added to this course yet.</p>}</div>
           </section>}
           <div className="dashboard-welcome">
             <div className="section-kicker">YOUR LEARNING SPACE</div>
