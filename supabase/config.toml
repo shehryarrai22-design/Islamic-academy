@@ -1,0 +1,4 @@
+project_id = "xrdkacwboxjwuxvphgop"
+
+[functions.invite-teacher]
+verify_jwt = true
