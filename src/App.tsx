@@ -32,6 +32,9 @@ export default function App() {
   const [profileEditing, setProfileEditing] = useState(false)
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileNotice, setProfileNotice] = useState('')
+  const [myCourses, setMyCourses] = useState<any[]>([])
+  const [coursesLoading, setCoursesLoading] = useState(true)
+  const [coursesNotice, setCoursesNotice] = useState('')
 
   useEffect(() => {
     if (!supabase) return
@@ -62,6 +65,27 @@ export default function App() {
     return () => { active = false }
   }, [currentUser?.id])
 
+  useEffect(() => {
+    if (!supabase || !currentUser) return
+    let active = true
+    async function loadMyCourses() {
+      setCoursesLoading(true)
+      setCoursesNotice('')
+      try {
+        const { data: enrollments, error: enrollmentError } = await supabase.from('enrollments').select('course_id, status').eq('student_id', currentUser.id)
+        if (enrollmentError) throw enrollmentError
+        const ids = (enrollments || []).map((item: any) => item.course_id)
+        if (!ids.length) { if (active) setMyCourses([]); return }
+        const { data: courseRows, error: courseError } = await supabase.from('courses').select('id, title, description').in('id', ids)
+        if (courseError) throw courseError
+        if (active) setMyCourses((courseRows || []).map((course: any) => ({ ...course, enrollmentStatus: enrollments?.find((item: any) => item.course_id === course.id)?.status || 'pending' })))
+      } catch (error) {
+        if (active) setCoursesNotice(error instanceof Error ? error.message : 'Could not load your courses.')
+      } finally { if (active) setCoursesLoading(false) }
+    }
+    loadMyCourses()
+    return () => { active = false }
+  }, [currentUser?.id])
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase || !currentUser) return
@@ -184,7 +208,9 @@ export default function App() {
           </section>
           <div className="dashboard-section-heading"><div><div className="section-kicker">YOUR ACADEMIC OVERVIEW</div><h2>My learning</h2></div></div>
           <div className="dashboard-grid">
-            <article className="dashboard-card"><span><BookOpen size={21} /></span><h3>My Courses</h3><p>Your enrolled courses and lessons will appear here when the academy assigns them.</p><small>COURSES</small></article>
+            <article className="dashboard-card courses-dashboard-card"><span><BookOpen size={21} /></span><h3>My Courses</h3>
+              {coursesLoading ? <p>Loading your courses…</p> : coursesNotice ? <p>{coursesNotice}</p> : myCourses.length ? <div className="my-course-list">{myCourses.map((course: any) => <div className="my-course-item" key={course.id}><strong>{course.title}</strong><small>{course.enrollmentStatus.toUpperCase()}</small>{course.description && <p>{course.description}</p>}</div>)}</div> : <p>You are not enrolled in any courses yet. Your courses will appear here after the academy enrols you.</p>}
+              <small>COURSES</small></article>
             <article className="dashboard-card"><span><CalendarDays size={21} /></span><h3>Class Schedule</h3><p>Your upcoming live classes and lesson timings will be shown here.</p><small>SCHEDULE</small></article>
             <article className="dashboard-card"><span><ShieldCheck size={21} /></span><h3>Attendance</h3><p>Keep track of your class attendance and participation.</p><small>RECORD</small></article>
             <article className="dashboard-card"><span><GraduationCap size={21} /></span><h3>Learning Progress</h3><p>Follow your lesson completion and progress through each course.</p><small>PROGRESS</small></article>
