@@ -54,6 +54,9 @@ export default function App() {
   const [lessonPublished, setLessonPublished] = useState(true)
   const [adminBusy, setAdminBusy] = useState(false)
   const [adminNotice, setAdminNotice] = useState('')
+  const [adminStats, setAdminStats] = useState<any>(null)
+  const [adminStatsLoading, setAdminStatsLoading] = useState(false)
+  const [adminStatsNotice, setAdminStatsNotice] = useState('')
 
   useEffect(() => {
     if (!supabase) return
@@ -85,6 +88,24 @@ export default function App() {
       })
     return () => { active = false }
   }, [currentUser?.id])
+
+  useEffect(() => {
+    if (!supabase || !['admin', 'super_admin'].includes(userRole)) {
+      setAdminStats(null)
+      return
+    }
+    let active = true
+    setAdminStatsLoading(true)
+    setAdminStatsNotice('')
+    supabase.rpc('get_admin_dashboard_stats')
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setAdminStatsNotice(error.message)
+        else setAdminStats(data?.[0] || null)
+      })
+      .finally(() => { if (active) setAdminStatsLoading(false) })
+    return () => { active = false }
+  }, [userRole])
 
   useEffect(() => {
     if (!supabase || !['admin', 'super_admin'].includes(userRole)) return
@@ -381,7 +402,28 @@ export default function App() {
           <button className="dashboard-logout" onClick={async () => { await supabase?.auth.signOut(); setCurrentUser(null) }}>Sign out <ArrowRight size={15} /></button>
         </header>
         <main className="dashboard-main">
-          {['admin', 'super_admin'].includes(userRole) && <section className="admin-panel">
+          {['admin', 'super_admin'].includes(userRole) && <section className="admin-dashboard">
+            <div className="admin-dashboard-heading">
+              <div><div className="section-kicker">AT A GLANCE</div><h2>Academy Dashboard</h2><p>Live overview of your academy records.</p></div>
+              <button type="button" className="admin-stats-refresh" onClick={async () => {
+                if (!supabase) return
+                setAdminStatsLoading(true); setAdminStatsNotice('')
+                const { data, error } = await supabase.rpc('get_admin_dashboard_stats')
+                if (error) setAdminStatsNotice(error.message)
+                else setAdminStats(data?.[0] || null)
+                setAdminStatsLoading(false)
+              }} disabled={adminStatsLoading}>{adminStatsLoading ? 'Refreshing…' : 'Refresh stats'}</button>
+            </div>
+            {adminStatsNotice && <p className="admin-stats-error" role="status">{adminStatsNotice}</p>}
+            <div className="admin-stats-grid">
+              <article className="admin-stat-card"><span className="admin-stat-icon"><Users size={20}/></span><small>STUDENTS</small><strong>{adminStatsLoading ? '—' : adminStats?.total_students ?? '—'}</strong></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon"><GraduationCap size={20}/></span><small>TEACHERS</small><strong>{adminStatsLoading ? '—' : adminStats?.total_teachers ?? '—'}</strong></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon"><BookOpen size={20}/></span><small>COURSES</small><strong>{adminStatsLoading ? '—' : adminStats?.total_courses ?? '—'}</strong></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon"><BookMarked size={20}/></span><small>LESSONS</small><strong>{adminStatsLoading ? '—' : adminStats?.total_lessons ?? '—'}</strong></article>
+              <article className="admin-stat-card"><span className="admin-stat-icon"><CalendarDays size={20}/></span><small>PENDING ENROLLMENTS</small><strong>{adminStatsLoading ? '—' : adminStats?.pending_enrollments ?? '—'}</strong></article>
+            </div>
+          </section>
+          <section className="admin-panel">
             <div className="section-kicker">ACADEMY MANAGEMENT</div>
             <h2>Admin Panel</h2>
             <p className="admin-intro">Create, edit, publish and manage lessons for your academy courses.</p>
