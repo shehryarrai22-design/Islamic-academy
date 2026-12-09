@@ -498,22 +498,26 @@ export default function App() {
           <button className="dashboard-logout" onClick={async () => { await supabase?.auth.signOut(); setCurrentUser(null) }}>Sign out <ArrowRight size={15} /></button>
         </header>
         <main className="dashboard-main">
-          {['admin', 'super_admin'].includes(userRole) && <div className="admin-control-menu">
-            <button type="button" className="admin-submit-button" aria-expanded={adminControlOpen} onClick={() => setAdminControlOpen(open => !open)}>
-              {adminControlOpen ? 'Close Admin Control' : 'Admin Control'} <span aria-hidden="true">{adminControlOpen ? '−' : '⌄'}</span>
-            </button>
-            {adminControlOpen && <div className="admin-control-options">
-              {[
-                ['dashboard', 'Dashboard'],
-                ['courses', 'Manage Courses'],
-                ['lessons', 'Manage Lessons'],
-                ['students', 'Manage Students'],
-                ['teachers', 'Manage Teachers'],
-                ['enrollments', 'Manage Enrollments'],
-                ['settings', 'Academy Settings'],
-              ].map(([page, label]) => <button type="button" key={page} className={activeAdminPage === page ? 'active' : ''} onClick={() => { setActiveAdminPage(page); setAdminControlOpen(false) }}>{label}</button>)}
-            </div>}
+          {['admin', 'super_admin'].includes(userRole) && <div className="admin-page-topbar">
+            {activeAdminPage === 'dashboard' ? <button type="button" className="admin-submit-button" onClick={() => setActiveAdminPage('admin-home')}>Admin Control <ArrowRight size={15} /></button> : <button type="button" className="admin-back-button" onClick={() => setActiveAdminPage(activeAdminPage === 'admin-home' ? 'dashboard' : 'admin-home')}>← {activeAdminPage === 'admin-home' ? 'Back to Dashboard' : 'Back to Admin Control'}</button>}
           </div>}
+          {activeAdminPage === 'admin-home' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-control-page">
+            <div className="section-kicker">CONTROL CENTRE</div>
+            <h1>Admin Control</h1>
+            <p>Manage your academy from one place. Choose a section to open its own workspace.</p>
+            <div className="admin-control-grid">
+              {[
+                ['courses', 'Manage Courses', 'Create, edit and publish academy courses.', <BookOpen size={23} />],
+                ['lessons', 'Manage Lessons', 'Add lesson content, videos and PDFs.', <BookMarked size={23} />],
+                ['students', 'Manage Students', 'View and manage student accounts.', <Users size={23} />],
+                ['teachers', 'Manage Teachers', 'Manage academy teacher accounts.', <GraduationCap size={23} />],
+                ['enrollments', 'Manage Enrollments', 'Review student course registrations.', <ShieldCheck size={23} />],
+                ['settings', 'Academy Settings', 'Configure academy information and preferences.', <Sparkles size={23} />],
+                ['dashboard', 'Dashboard Statistics', 'Return to your academy overview.', <CalendarDays size={23} />],
+              ].map(([page, label, description, icon]) => <button type="button" className="admin-control-card" key={String(page)} onClick={() => setActiveAdminPage(String(page))}><span className="admin-control-card-icon">{icon}</span><strong>{label}</strong><small>{description}</small><span className="admin-card-arrow">Open section →</span></button>)}
+            </div>
+          </section>}
+          {activeAdminPage !== 'admin-home' && activeAdminPage !== 'dashboard' && ['admin', 'super_admin'].includes(userRole) && <div className="admin-subpage-heading"><div className="section-kicker">ADMIN WORKSPACE</div><h1>{({ courses: 'Manage Courses', lessons: 'Manage Lessons', students: 'Manage Students', teachers: 'Manage Teachers', enrollments: 'Manage Enrollments', settings: 'Academy Settings' } as Record<string, string>)[activeAdminPage]}</h1><p>Work on this section independently. Use Back to Admin Control to return to all options.</p></div>}
           {['admin', 'super_admin'].includes(userRole) && <section className="admin-dashboard" style={{ display: activeAdminPage === "dashboard" ? "block" : "none" }}>
             <div className="admin-dashboard-heading">
               <div><div className="section-kicker">AT A GLANCE</div><h2>Academy Dashboard</h2><p>Live overview of your academy records.</p></div>
@@ -583,11 +587,11 @@ export default function App() {
             {adminNotice && <p className="admin-notice" role="status">{adminNotice}</p>}
             <div className="admin-existing-lessons" style={{ display: activeAdminPage === "lessons" ? "block" : "none" }}><h3>Manage course lessons</h3>{adminLessons.length ? adminLessons.map((lesson: any) => <article className="admin-existing-lesson" key={lesson.id}><div className="admin-existing-info"><strong>{lesson.sort_order}. {lesson.title}</strong><span className={lesson.is_published ? 'lesson-status published' : 'lesson-status unpublished'}>{lesson.is_published ? 'Published' : 'Draft'}</span></div><div className="admin-existing-actions"><button type="button" onClick={() => startEditLesson(lesson)} disabled={adminBusy}>Edit</button><button type="button" onClick={() => toggleLessonPublished(lesson)} disabled={adminBusy}>{lesson.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteLesson(lesson)} disabled={adminBusy}>Delete</button></div></article>) : <p className="admin-empty-lessons">No lessons have been added to this course yet.</p>}</div>
           </section>}
-          {['students', 'teachers', 'enrollments', 'settings'].includes(activeAdminPage) && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel">
-            <div className="section-kicker">ACADEMY MANAGEMENT</div>
-            <h2>{({ students: 'Manage Students', teachers: 'Manage Teachers', enrollments: 'Manage Enrollments', settings: 'Academy Settings' } as Record<string, string>)[activeAdminPage]}</h2>
-            <p className="admin-intro">This management area is planned for the next development stage. Your existing courses, lessons and dashboard remain available from Admin Control.</p>
-            <div className="admin-empty-lessons">This section is not active yet. We will build its controls before enabling changes here.</div>
+          {['students', 'teachers', 'enrollments', 'settings'].includes(activeAdminPage) && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
+            <div className="section-kicker">COMING IN THE NEXT DEVELOPMENT STAGE</div>
+            <h2>{({ students: 'Student Management', teachers: 'Teacher Management', enrollments: 'Enrollment Management', settings: 'Academy Settings' } as Record<string, string>)[activeAdminPage]}</h2>
+            <p className="admin-intro">This page has its own workspace in Admin Control. Its real data controls will be added next, with secure permissions.</p>
+            <div className="admin-empty-lessons">This workspace is ready for its management features. No changes can be made here yet.</div>
           </section>}
           <div className="dashboard-welcome" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
             <div className="section-kicker">YOUR LEARNING SPACE</div>
