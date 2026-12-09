@@ -59,6 +59,10 @@ export default function App() {
   const [publicCoursesLoading, setPublicCoursesLoading] = useState(true)
   const [publicCoursesNotice, setPublicCoursesNotice] = useState('')
   const [activeAdminPage, setActiveAdminPage] = useState('dashboard')
+  const [academyStudents, setAcademyStudents] = useState<any[]>([])
+  const [studentsLoading, setStudentsLoading] = useState(false)
+  const [studentsNotice, setStudentsNotice] = useState('')
+  const [studentSearch, setStudentSearch] = useState('')
 
   useEffect(() => {
     if (!supabase) {
@@ -127,6 +131,21 @@ export default function App() {
       })
     return () => { active = false }
   }, [userRole])
+
+  useEffect(() => {
+    if (!supabase || !['admin', 'super_admin'].includes(userRole) || activeAdminPage !== 'students') return
+    let active = true
+    setStudentsLoading(true)
+    setStudentsNotice('')
+    supabase.rpc('get_academy_students')
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setStudentsNotice(error.message)
+        else setAcademyStudents(data || [])
+        setStudentsLoading(false)
+      })
+    return () => { active = false }
+  }, [userRole, activeAdminPage])
 
   useEffect(() => {
     if (!supabase || !['admin', 'super_admin'].includes(userRole)) return
@@ -586,11 +605,27 @@ export default function App() {
             {adminNotice && <p className="admin-notice" role="status">{adminNotice}</p>}
             <div className="admin-existing-lessons" style={{ display: activeAdminPage === "lessons" ? "block" : "none" }}><h3>Manage course lessons</h3>{adminLessons.length ? adminLessons.map((lesson: any) => <article className="admin-existing-lesson" key={lesson.id}><div className="admin-existing-info"><strong>{lesson.sort_order}. {lesson.title}</strong><span className={lesson.is_published ? 'lesson-status published' : 'lesson-status unpublished'}>{lesson.is_published ? 'Published' : 'Draft'}</span></div><div className="admin-existing-actions"><button type="button" onClick={() => startEditLesson(lesson)} disabled={adminBusy}>Edit</button><button type="button" onClick={() => toggleLessonPublished(lesson)} disabled={adminBusy}>{lesson.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteLesson(lesson)} disabled={adminBusy}>Delete</button></div></article>) : <p className="admin-empty-lessons">No lessons have been added to this course yet.</p>}</div>
           </section>}
-          {['students', 'teachers', 'enrollments', 'settings'].includes(activeAdminPage) && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
-            <div className="section-kicker">COMING IN THE NEXT DEVELOPMENT STAGE</div>
-            <h2>{({ students: 'Student Management', teachers: 'Teacher Management', enrollments: 'Enrollment Management', settings: 'Academy Settings' } as Record<string, string>)[activeAdminPage]}</h2>
-            <p className="admin-intro">This page has its own workspace in Admin Control. Its real data controls will be added next, with secure permissions.</p>
-            <div className="admin-empty-lessons">This workspace is ready for its management features. No changes can be made here yet.</div>
+          {activeAdminPage === 'students' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
+            <div className="section-kicker">ACADEMY MANAGEMENT</div>
+            <h2>Registered Students</h2>
+            <p className="admin-intro">View student accounts registered with the academy.</p>
+            <label className="student-search-label">Search students<input type="search" value={studentSearch} onChange={e => setStudentSearch(e.target.value)} placeholder="Search by name or email..." /></label>
+            {studentsNotice && <p className="admin-notice" role="status">{studentsNotice}</p>}
+            {studentsLoading ? <p className="admin-empty-lessons">Loading student accounts…</p> : (() => {
+              const filteredStudents = academyStudents.filter((student: any) => (student.full_name || '').toLowerCase().includes(studentSearch.toLowerCase()) || (student.email || '').toLowerCase().includes(studentSearch.toLowerCase()))
+              return filteredStudents.length ? <div className="admin-existing-lessons">
+                <div className="admin-existing-info"><strong>{filteredStudents.length} student{filteredStudents.length === 1 ? '' : 's'} found</strong></div>
+                {filteredStudents.map((student: any) => <article className="admin-existing-lesson" key={student.id}>
+                  <div className="admin-existing-info"><strong>{student.full_name || 'Name not provided'}</strong><span>{student.email}</span><small>{student.phone || 'No phone added'} · Joined {student.created_at ? new Date(student.created_at).toLocaleDateString() : 'Date unavailable'}</small></div>
+                </article>)}
+              </div> : <p className="admin-empty-lessons">{studentSearch ? 'No students match your search.' : 'No student accounts have registered yet.'}</p>
+            })()}
+          </section>}
+          {['teachers', 'enrollments', 'settings'].includes(activeAdminPage) && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
+            <div className="section-kicker">NEXT DEVELOPMENT STAGE</div>
+            <h2>{({ teachers: 'Teacher Management', enrollments: 'Enrollment Management', settings: 'Academy Settings' } as Record<string, string>)[activeAdminPage]}</h2>
+            <p className="admin-intro">This workspace will be built in its own development stage.</p>
+            <div className="admin-empty-lessons">No management controls are available here yet.</div>
           </section>}
           <div className="dashboard-welcome" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
             <div className="section-kicker">YOUR LEARNING SPACE</div>
