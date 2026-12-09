@@ -102,8 +102,8 @@ export default function App() {
         if (!active) return
         if (error) setAdminStatsNotice(error.message)
         else setAdminStats(data?.[0] || null)
+        setAdminStatsLoading(false)
       })
-      .finally(() => { if (active) setAdminStatsLoading(false) })
     return () => { active = false }
   }, [userRole])
 
