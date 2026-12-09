@@ -63,6 +63,10 @@ export default function App() {
   const [studentsLoading, setStudentsLoading] = useState(false)
   const [studentsNotice, setStudentsNotice] = useState('')
   const [studentSearch, setStudentSearch] = useState('')
+  const [academyTeachers, setAcademyTeachers] = useState<any[]>([])
+  const [teachersLoading, setTeachersLoading] = useState(false)
+  const [teachersNotice, setTeachersNotice] = useState('')
+  const [teacherSearch, setTeacherSearch] = useState('')
 
   useEffect(() => {
     if (!supabase) {
@@ -131,6 +135,21 @@ export default function App() {
       })
     return () => { active = false }
   }, [userRole])
+
+  useEffect(() => {
+    if (!supabase || !['admin', 'super_admin'].includes(userRole) || activeAdminPage !== 'teachers') return
+    let active = true
+    setTeachersLoading(true)
+    setTeachersNotice('')
+    supabase.rpc('get_academy_teachers')
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setTeachersNotice(error.message)
+        else setAcademyTeachers(data || [])
+        setTeachersLoading(false)
+      })
+    return () => { active = false }
+  }, [userRole, activeAdminPage])
 
   useEffect(() => {
     if (!supabase || !['admin', 'super_admin'].includes(userRole) || activeAdminPage !== 'students') return
@@ -620,7 +639,22 @@ export default function App() {
               </table></div>
             })()}
           </section>}
-          {['teachers', 'enrollments', 'settings'].includes(activeAdminPage) && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
+          {activeAdminPage === 'teachers' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
+            <div className="section-kicker">ACADEMY MANAGEMENT</div>
+            <div className="students-heading-row"><div><h2>Registered Teachers</h2><p className="admin-intro">A complete overview of teacher accounts registered with the academy.</p></div><span className="students-count">{academyTeachers.length} TOTAL</span></div>
+            <label className="student-search-label">Search teachers<input type="search" value={teacherSearch} onChange={e => setTeacherSearch(e.target.value)} placeholder="Search name, email or phone..." /></label>
+            {teachersNotice && <p className="admin-notice" role="status">{teachersNotice}</p>}
+            {teachersLoading ? <p className="admin-empty-lessons">Loading teacher accounts…</p> : (() => {
+              const filteredTeachers = academyTeachers.filter((teacher: any) => [teacher.full_name, teacher.email, teacher.phone].some(value => String(value || '').toLowerCase().includes(teacherSearch.toLowerCase())))
+              return <div className="students-table-wrap"><table className="students-table">
+                <thead><tr><th>#</th><th>Teacher name</th><th>Email address</th><th>Phone number</th><th>Registration date</th></tr></thead>
+                <tbody>{filteredTeachers.map((teacher: any, index: number) => <tr key={teacher.id}><td>{String(index + 1).padStart(2, '0')}</td><td><strong>{teacher.full_name || 'Name not provided'}</strong></td><td>{teacher.email || '—'}</td><td>{teacher.phone || 'Not provided'}</td><td>{teacher.created_at ? new Date(teacher.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td></tr>)}
+                  {!filteredTeachers.length && <tr><td colSpan={5} className="students-empty-cell">{teacherSearch ? 'No teachers match your search.' : 'No teacher accounts have been added yet.'}</td></tr>}
+                </tbody>
+              </table></div>
+            })()}
+          </section>}
+          {['enrollments', 'settings'].includes(activeAdminPage) && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
             <div className="section-kicker">NEXT DEVELOPMENT STAGE</div>
             <h2>{({ teachers: 'Teacher Management', enrollments: 'Enrollment Management', settings: 'Academy Settings' } as Record<string, string>)[activeAdminPage]}</h2>
             <p className="admin-intro">This workspace will be built in its own development stage.</p>
