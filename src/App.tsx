@@ -36,6 +36,10 @@ export default function App() {
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null)
   const [userRole, setUserRole] = useState('')
   const [adminCourses, setAdminCourses] = useState<any[]>([])
+  const [courseTitle, setCourseTitle] = useState('')
+  const [courseDescription, setCourseDescription] = useState('')
+  const [courseActive, setCourseActive] = useState(true)
+  const [editingCourseId, setEditingCourseId] = useState<string | null>(null)
   const [adminLessons, setAdminLessons] = useState<any[]>([])
   const [editingLessonId, setEditingLessonId] = useState<string | null>(null)
   const [adminCourseId, setAdminCourseId] = useState('')
@@ -235,6 +239,80 @@ export default function App() {
       })
     return () => { active = false }
   }, [userRole, adminCourseId])
+
+  function startEditCourse(course: any) {
+    setEditingCourseId(course.id)
+    setCourseTitle(course.title || '')
+    setCourseDescription(course.description || '')
+    setCourseActive(Boolean(course.is_active))
+    setAdminNotice('Editing course: ' + course.title)
+  }
+
+  async function saveCourse(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase) return
+    setAdminBusy(true)
+    setAdminNotice('')
+    try {
+      const values = { title: courseTitle.trim(), description: courseDescription.trim() || null, is_active: courseActive }
+      const result = editingCourseId
+        ? await supabase.from('courses').update(values).eq('id', editingCourseId)
+        : await supabase.from('courses').insert(values)
+      if (result.error) throw result.error
+      const { data, error } = await supabase.from('courses').select('id, title, description, is_active').order('title')
+      if (error) throw error
+      setAdminCourses(data || [])
+      setPublicCourses((data || []).filter((course: any) => course.is_active))
+      setCourseTitle('')
+      setCourseDescription('')
+      setCourseActive(true)
+      setEditingCourseId(null)
+      setAdminNotice(editingCourseId ? 'Course updated successfully.' : 'Course created successfully.')
+    } catch (error) {
+      setAdminNotice(error instanceof Error ? error.message : 'Could not save course.')
+    } finally {
+      setAdminBusy(false)
+    }
+  }
+
+  async function toggleCourseActive(course: any) {
+    if (!supabase) return
+    setAdminBusy(true)
+    setAdminNotice('')
+    try {
+      const { error } = await supabase.from('courses').update({ is_active: !course.is_active }).eq('id', course.id)
+      if (error) throw error
+      const { data, error: loadError } = await supabase.from('courses').select('id, title, description, is_active').order('title')
+      if (loadError) throw loadError
+      setAdminCourses(data || [])
+      setPublicCourses((data || []).filter((item: any) => item.is_active))
+      setAdminNotice(course.is_active ? 'Course deactivated; it is hidden from the public website.' : 'Course activated; it is now visible on the public website.')
+    } catch (error) {
+      setAdminNotice(error instanceof Error ? error.message : 'Could not change course status.')
+    } finally {
+      setAdminBusy(false)
+    }
+  }
+
+  async function deleteCourse(course: any) {
+    if (!supabase || !window.confirm('Delete "' + course.title + '"? This may also delete its lessons and cannot be undone.')) return
+    setAdminBusy(true)
+    setAdminNotice('')
+    try {
+      const { error } = await supabase.from('courses').delete().eq('id', course.id)
+      if (error) throw error
+      const { data, error: loadError } = await supabase.from('courses').select('id, title, description, is_active').order('title')
+      if (loadError) throw loadError
+      setAdminCourses(data || [])
+      setPublicCourses((data || []).filter((item: any) => item.is_active))
+      if (adminCourseId === course.id) setAdminCourseId(data?.[0]?.id || '')
+      setAdminNotice('Course deleted successfully.')
+    } catch (error) {
+      setAdminNotice(error instanceof Error ? error.message : 'Could not delete course. Check whether it has enrolments.')
+    } finally {
+      setAdminBusy(false)
+    }
+  }
 
   function startEditLesson(lesson: any) {
     setEditingLessonId(lesson.id)
@@ -443,6 +521,26 @@ export default function App() {
             <div className="section-kicker">ACADEMY MANAGEMENT</div>
             <h2>Admin Panel</h2>
             <p className="admin-intro">Create, edit, publish and manage lessons for your academy courses.</p>
+            <section className="admin-existing-lessons">
+              <h3>Manage courses</h3>
+              <form className="admin-lesson-form" onSubmit={saveCourse}>
+                <label>Course title<input value={courseTitle} onChange={e => setCourseTitle(e.target.value)} required maxLength={160} placeholder="Enter course name" /></label>
+                <label>Course description<textarea value={courseDescription} onChange={e => setCourseDescription(e.target.value)} rows={3} maxLength={1000} placeholder="Describe what students will learn..." /></label>
+                <label className="admin-publish-toggle"><input type="checkbox" checked={courseActive} onChange={e => setCourseActive(e.target.checked)} /> Show on public website</label>
+                <button className="admin-submit-button" type="submit" disabled={adminBusy}>{adminBusy ? 'Saving course…' : editingCourseId ? 'Save course changes' : 'Add course'}</button>
+                {editingCourseId && <button className="admin-cancel-edit" type="button" onClick={() => { setEditingCourseId(null); setCourseTitle(''); setCourseDescription(''); setCourseActive(true); setAdminNotice('Course editing cancelled.') }}>Cancel editing</button>}
+              </form>
+              <div className="admin-existing-lessons">
+                {adminCourses.length ? adminCourses.map((course: any) => <article className="admin-existing-lesson" key={course.id}>
+                  <div className="admin-existing-info"><strong>{course.title}</strong><span className={course.is_active ? 'lesson-status published' : 'lesson-status unpublished'}>{course.is_active ? 'Active' : 'Hidden'}</span></div>
+                  <div className="admin-existing-actions">
+                    <button type="button" onClick={() => startEditCourse(course)} disabled={adminBusy}>Edit</button>
+                    <button type="button" onClick={() => toggleCourseActive(course)} disabled={adminBusy}>{course.is_active ? 'Deactivate' : 'Activate'}</button>
+                    <button type="button" className="delete-lesson-button" onClick={() => deleteCourse(course)} disabled={adminBusy}>Delete</button>
+                  </div>
+                </article>) : <p className="admin-empty-lessons">No courses have been created yet.</p>}
+              </div>
+            </section>
             <form className="admin-lesson-form" onSubmit={editingLessonId ? saveLessonChanges : createLesson}>
               <label>Choose course
                 <select value={adminCourseId} onChange={e => setAdminCourseId(e.target.value)} required>
