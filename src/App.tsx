@@ -58,7 +58,6 @@ export default function App() {
   const [publicCourses, setPublicCourses] = useState<any[]>([])
   const [publicCoursesLoading, setPublicCoursesLoading] = useState(true)
   const [publicCoursesNotice, setPublicCoursesNotice] = useState('')
-  const [adminControlOpen, setAdminControlOpen] = useState(false)
   const [activeAdminPage, setActiveAdminPage] = useState('dashboard')
 
   useEffect(() => {
