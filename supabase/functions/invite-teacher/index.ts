@@ -28,9 +28,8 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const siteUrl = Deno.env.get("SITE_URL");
 
-    if (!supabaseUrl || !anonKey || !serviceRoleKey || !siteUrl) {
+    if (!supabaseUrl || !anonKey || !serviceRoleKey) {
       return json({ error: "Teacher invitation service is not configured." }, 500);
     }
 
@@ -65,7 +64,6 @@ Deno.serve(async (req) => {
     }
 
     const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
-      redirectTo: siteUrl,
       data: { full_name: fullName, phone },
     });
 
