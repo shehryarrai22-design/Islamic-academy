@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X } from 'lucide-react'
-import { isSupabaseConfigured } from './lib/supabase'
+import { isSupabaseConfigured, supabase } from './lib/supabase'
 
 const courses = [
   { icon: '۞', level: 'BEGINNER', title: 'Quran Reading', detail: 'Build a confident foundation in reading the Holy Quran with correct pronunciation.', duration: 'Flexible schedule' },
@@ -17,13 +17,47 @@ const benefits = [
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [showLogin, setShowLogin] = useState(false)
+  const [isRegister, setIsRegister] = useState(false)
+  const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  async function signIn(event: FormEvent<HTMLFormElement>) {
+  async function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setNotice('The sign-in screen is being prepared. Account access will be enabled in the next build.')
+    if (!supabase) {
+      setNotice('The database connection is not configured. Please contact the academy administrator.')
+      return
+    }
+    setBusy(true)
+    setNotice('')
+    try {
+      if (isRegister) {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { full_name: fullName.trim() } },
+        })
+        if (error) throw error
+        setNotice(data.session
+          ? 'Your account has been created successfully. You can now sign in.'
+          : 'Registration received! Please check your email and confirm your account before signing in.')
+        setIsRegister(false)
+        setPassword('')
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+        if (error) throw error
+        setNotice('You are signed in successfully. Your student dashboard will be available in the next stage.')
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Something went wrong. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -103,7 +137,7 @@ export default function App() {
 
       <footer className="footer"><a className="brand footer-brand" href="#home"><span className="brand-mark"><MoonStar size={22} /></span><span><strong>Islamic Academy</strong><small>KNOWLEDGE • FAITH • GROWTH</small></span></a><span>© {new Date().getFullYear()} Islamic Academy. All rights reserved.</span><a href="#home">Back to top ↑</a></footer>
 
-      {showLogin && <div className="modal-backdrop" onClick={() => setShowLogin(false)}><section className="login-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setShowLogin(false)} aria-label="Close"><X /></button><span className="brand-mark modal-mark"><MoonStar size={24} /></span><div className="section-kicker">WELCOME BACK</div><h2>Student sign in</h2><p className="modal-copy">Your learning space is coming soon. Sign-in will be enabled once accounts and permissions are configured.</p><form onSubmit={signIn}><label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required /></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" required /></label><button className="button-primary full-button" type="submit">Continue <ArrowRight size={17} /></button></form>{notice && <p className="notice">{notice}</p>}<div className="connection-note"><span className={isSupabaseConfigured ? 'status-dot connected' : 'status-dot'} /> {isSupabaseConfigured ? 'Database settings detected' : 'Database connection will be configured next'}</div></section></div>}
+      {showLogin && <div className="modal-backdrop" onClick={() => setShowLogin(false)}><section className="login-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setShowLogin(false)} aria-label="Close"><X /></button><span className="brand-mark modal-mark"><MoonStar size={24} /></span><div className="section-kicker">{isRegister ? 'JOIN OUR ACADEMY' : 'WELCOME BACK'}</div><h2>{isRegister ? 'Create student account' : 'Student sign in'}</h2><p className="modal-copy">{isRegister ? 'Create your account to begin your learning journey. Your account will start with student access.' : 'Sign in with the email address and password you used to register.'}</p><form onSubmit={handleAuth}>{isRegister && <label>Full name<input type="text" value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name" required autoComplete="name" /></label>}<label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required autoComplete="email" /></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={isRegister ? 'At least 6 characters' : 'Your password'} minLength={6} required autoComplete={isRegister ? 'new-password' : 'current-password'} /></label><button className="button-primary full-button" type="submit" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'} <ArrowRight size={17} /></button></form>{notice && <p className="notice" role="status">{notice}</p>}<p className="modal-copy" style={{textAlign:'center',marginTop:18,marginBottom:0}}>{isRegister ? 'Already have an account?' : 'New to the academy?'} <button type="button" onClick={() => { setIsRegister(!isRegister); setNotice(''); setPassword('') }} style={{border:0,background:'none',color:'#8a7040',fontWeight:700,cursor:'pointer'}}>{isRegister ? 'Sign in' : 'Create an account'}</button></p><div className="connection-note"><span className={isSupabaseConfigured ? 'status-dot connected' : 'status-dot'} /> {isSupabaseConfigured ? 'Secure authentication connected' : 'Database connection is not configured'}</div></section></div>}
     </div>
   )
 }
