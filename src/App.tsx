@@ -67,16 +67,17 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase || !currentUser) return
+    const client = supabase
     let active = true
     async function loadMyCourses() {
       setCoursesLoading(true)
       setCoursesNotice('')
       try {
-        const { data: enrollments, error: enrollmentError } = await supabase.from('enrollments').select('course_id, status').eq('student_id', currentUser.id)
+        const { data: enrollments, error: enrollmentError } = await client.from('enrollments').select('course_id, status').eq('student_id', currentUser.id)
         if (enrollmentError) throw enrollmentError
         const ids = (enrollments || []).map((item: any) => item.course_id)
         if (!ids.length) { if (active) setMyCourses([]); return }
-        const { data: courseRows, error: courseError } = await supabase.from('courses').select('id, title, description').in('id', ids)
+        const { data: courseRows, error: courseError } = await client.from('courses').select('id, title, description').in('id', ids)
         if (courseError) throw courseError
         if (active) setMyCourses((courseRows || []).map((course: any) => ({ ...course, enrollmentStatus: enrollments?.find((item: any) => item.course_id === course.id)?.status || 'pending' })))
       } catch (error) {
