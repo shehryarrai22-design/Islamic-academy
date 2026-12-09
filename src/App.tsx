@@ -2,12 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X, UserRound, Pencil, Save } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
-const courses = [
-  { icon: '۞', level: 'BEGINNER', title: 'Quran Reading', detail: 'Build a confident foundation in reading the Holy Quran with correct pronunciation.', duration: 'Flexible schedule' },
-  { icon: 'ت', level: 'ALL LEVELS', title: 'Tajweed & Recitation', detail: 'Learn the rules of Tajweed and improve the beauty and accuracy of your recitation.', duration: 'Live teacher sessions' },
-  { icon: 'ع', level: 'BEGINNER', title: 'Arabic Language', detail: 'Explore Arabic vocabulary, grammar and the language of the Quran step by step.', duration: 'Structured lessons' },
-]
-
 const benefits = [
   { icon: Users, title: 'Dedicated teachers', text: 'Learn with caring teachers who guide your progress.' },
   { icon: CalendarDays, title: 'Flexible learning', text: 'Find a learning routine that fits your day.' },
@@ -57,6 +51,28 @@ export default function App() {
   const [adminStats, setAdminStats] = useState<any>(null)
   const [adminStatsLoading, setAdminStatsLoading] = useState(false)
   const [adminStatsNotice, setAdminStatsNotice] = useState('')
+  const [publicCourses, setPublicCourses] = useState<any[]>([])
+  const [publicCoursesLoading, setPublicCoursesLoading] = useState(true)
+  const [publicCoursesNotice, setPublicCoursesNotice] = useState('')
+
+  useEffect(() => {
+    if (!supabase) {
+      setPublicCoursesLoading(false)
+      setPublicCoursesNotice('Course listings are temporarily unavailable.')
+      return
+    }
+    let active = true
+    supabase.from('courses').select('id, title, description')
+      .eq('is_active', true)
+      .order('title', { ascending: true })
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setPublicCoursesNotice('Courses could not be loaded right now.')
+        else setPublicCourses(data || [])
+        setPublicCoursesLoading(false)
+      })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     if (!supabase) return
@@ -556,7 +572,7 @@ export default function App() {
           <div className="section-wrap">
             <div className="courses-heading"><div><div className="section-kicker">LEARN AT YOUR OWN PACE</div><h2>Explore our <em>courses.</em></h2></div><p>Build strong foundations and deepen your understanding through guided learning.</p></div>
             <div className="course-grid">
-              {courses.map((course) => <article className="course-card" key={course.title}><div className="course-card-top"><span className="course-symbol">{course.icon}</span><span className="course-level">{course.level}</span></div><h3>{course.title}</h3><p>{course.detail}</p><div className="course-footer"><span>{course.duration}</span><a href="#contact" aria-label={'Ask about ' + course.title}><ArrowRight size={18} /></a></div></article>)}
+              {publicCoursesLoading ? <p className="section-lead">Loading available courses…</p> : publicCoursesNotice ? <p className="section-lead" role="status">{publicCoursesNotice}</p> : publicCourses.length ? publicCourses.map((course) => <article className="course-card" key={course.id}><div className="course-card-top"><span className="course-symbol">۞</span><span className="course-level">AVAILABLE COURSE</span></div><h3>{course.title}</h3><p>{course.description || 'Explore this course and begin your learning journey with our academy.'}</p><div className="course-footer"><span>Enrolment enquiries welcome</span><a href="#contact" aria-label={'Ask about ' + course.title}><ArrowRight size={18} /></a></div></article>) : <p className="section-lead">New courses will be announced here soon.</p>}
             </div>
           </div>
         </section>
