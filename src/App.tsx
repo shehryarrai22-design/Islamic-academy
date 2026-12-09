@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowRight, BookOpen, BookMarked, CalendarDays, CheckCircle2, ChevronDown, GraduationCap, Headphones, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { ArrowRight, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X } from 'lucide-react'
 import { isSupabaseConfigured } from './lib/supabase'
 
 const courses = [
@@ -21,7 +21,7 @@ export default function App() {
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState('')
 
-  async function signIn(event: React.FormEvent<HTMLFormElement>) {
+  async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setNotice('The sign-in screen is being prepared. Account access will be enabled in the next build.')
   }
