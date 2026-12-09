@@ -67,6 +67,11 @@ export default function App() {
   const [teachersLoading, setTeachersLoading] = useState(false)
   const [teachersNotice, setTeachersNotice] = useState('')
   const [teacherSearch, setTeacherSearch] = useState('')
+  const [showAddTeacher, setShowAddTeacher] = useState(false)
+  const [teacherName, setTeacherName] = useState('')
+  const [teacherEmail, setTeacherEmail] = useState('')
+  const [teacherPhone, setTeacherPhone] = useState('')
+  const [teacherInviteBusy, setTeacherInviteBusy] = useState(false)
 
   useEffect(() => {
     if (!supabase) {
@@ -246,6 +251,32 @@ export default function App() {
     loadLessons()
     return () => { active = false }
   }, [currentUser?.id, selectedCourse?.id])
+
+  async function inviteTeacher(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !['admin', 'super_admin'].includes(userRole)) return
+    setTeacherInviteBusy(true)
+    setTeachersNotice('')
+    try {
+      const { data, error } = await supabase.functions.invoke('invite-teacher', {
+        body: { full_name: teacherName.trim(), email: teacherEmail.trim(), phone: teacherPhone.trim() || null },
+      })
+      if (error) throw error
+      if (data?.error) throw new Error(data.error)
+      setTeachersNotice('Teacher invitation sent successfully. Ask the teacher to check their email.')
+      setTeacherName('')
+      setTeacherEmail('')
+      setTeacherPhone('')
+      setShowAddTeacher(false)
+      const { data: rows, error: loadError } = await supabase.rpc('get_academy_teachers')
+      if (loadError) throw loadError
+      setAcademyTeachers(rows || [])
+    } catch (error) {
+      setTeachersNotice(error instanceof Error ? error.message : 'Could not invite this teacher. Please try again.')
+    } finally {
+      setTeacherInviteBusy(false)
+    }
+  }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -641,7 +672,16 @@ export default function App() {
           </section>}
           {activeAdminPage === 'teachers' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
             <div className="section-kicker">ACADEMY MANAGEMENT</div>
-            <div className="students-heading-row"><div><h2>Registered Teachers</h2><p className="admin-intro">A complete overview of teacher accounts registered with the academy.</p></div><span className="students-count">{academyTeachers.length} TOTAL</span></div>
+            <div className="students-heading-row"><div><h2>Registered Teachers</h2><p className="admin-intro">Invite teachers and manage their academy accounts.</p></div><div className="teacher-heading-actions"><span className="students-count">{academyTeachers.length} TOTAL</span><button type="button" className="admin-submit-button" onClick={() => { setShowAddTeacher(value => !value); setTeachersNotice('') }}>{showAddTeacher ? 'Close form' : '+ Add Teacher'}</button></div></div>
+            {showAddTeacher && <form className="admin-lesson-form teacher-invite-form" onSubmit={inviteTeacher}>
+              <div className="admin-form-grid">
+                <label>Teacher full name<input value={teacherName} onChange={e => setTeacherName(e.target.value)} placeholder="Enter full name" required maxLength={100} /></label>
+                <label>Email address<input type="email" value={teacherEmail} onChange={e => setTeacherEmail(e.target.value)} placeholder="teacher@example.com" required /></label>
+              </div>
+              <label>Phone number (optional)<input type="tel" value={teacherPhone} onChange={e => setTeacherPhone(e.target.value)} placeholder="Enter phone number" maxLength={30} /></label>
+              <p className="teacher-invite-help">An invitation email will be sent so the teacher can set their own password.</p>
+              <button className="admin-submit-button" type="submit" disabled={teacherInviteBusy}>{teacherInviteBusy ? 'Sending invitation…' : 'Send Teacher Invitation'}</button>
+            </form>}
             <label className="student-search-label">Search teachers<input type="search" value={teacherSearch} onChange={e => setTeacherSearch(e.target.value)} placeholder="Search name, email or phone..." /></label>
             {teachersNotice && <p className="admin-notice" role="status">{teachersNotice}</p>}
             {teachersLoading ? <p className="admin-empty-lessons">Loading teacher accounts…</p> : (() => {
