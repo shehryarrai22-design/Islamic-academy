@@ -39,6 +39,18 @@ export default function App() {
   const [lessons, setLessons] = useState<any[]>([])
   const [lessonsLoading, setLessonsLoading] = useState(false)
   const [lessonsNotice, setLessonsNotice] = useState('')
+  const [userRole, setUserRole] = useState('')
+  const [adminCourses, setAdminCourses] = useState<any[]>([])
+  const [adminCourseId, setAdminCourseId] = useState('')
+  const [lessonTitle, setLessonTitle] = useState('')
+  const [lessonDescription, setLessonDescription] = useState('')
+  const [lessonContent, setLessonContent] = useState('')
+  const [lessonVideoUrl, setLessonVideoUrl] = useState('')
+  const [lessonPdfUrl, setLessonPdfUrl] = useState('')
+  const [lessonOrder, setLessonOrder] = useState('1')
+  const [lessonPublished, setLessonPublished] = useState(true)
+  const [adminBusy, setAdminBusy] = useState(false)
+  const [adminNotice, setAdminNotice] = useState('')
 
   useEffect(() => {
     if (!supabase) return
@@ -55,6 +67,36 @@ export default function App() {
     })
     return () => subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!supabase || !currentUser) {
+      setUserRole('')
+      return
+    }
+    let active = true
+    supabase.from('user_roles').select('role').eq('user_id', currentUser.id).maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setProfileNotice('Could not verify account permissions.')
+        else setUserRole(data?.role || 'student')
+      })
+    return () => { active = false }
+  }, [currentUser?.id])
+
+  useEffect(() => {
+    if (!supabase || !['admin', 'super_admin'].includes(userRole)) return
+    let active = true
+    supabase.from('courses').select('id, title').order('title')
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setAdminNotice(error.message)
+        else {
+          setAdminCourses(data || [])
+          if (data?.length) setAdminCourseId((current) => current || data[0].id)
+        }
+      })
+    return () => { active = false }
+  }, [userRole])
 
   useEffect(() => {
     if (!supabase || !currentUser) return
@@ -138,6 +180,37 @@ export default function App() {
       setProfileNotice(error instanceof Error ? error.message : 'Could not save profile. Please try again.')
     } finally { setProfileBusy(false) }
   }
+  async function createLesson(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !adminCourseId) return
+    setAdminBusy(true)
+    setAdminNotice('')
+    try {
+      const { error } = await supabase.from('lessons').insert({
+        course_id: adminCourseId,
+        title: lessonTitle.trim(),
+        description: lessonDescription.trim() || null,
+        content: lessonContent.trim() || null,
+        video_url: lessonVideoUrl.trim() || null,
+        pdf_url: lessonPdfUrl.trim() || null,
+        sort_order: Math.max(0, Number(lessonOrder) || 0),
+        is_published: lessonPublished,
+      })
+      if (error) throw error
+      setAdminNotice('Lesson created successfully.')
+      setLessonTitle('')
+      setLessonDescription('')
+      setLessonContent('')
+      setLessonVideoUrl('')
+      setLessonPdfUrl('')
+      setLessonOrder(String(Number(lessonOrder) + 1))
+    } catch (error) {
+      setAdminNotice(error instanceof Error ? error.message : 'Could not create lesson.')
+    } finally {
+      setAdminBusy(false)
+    }
+  }
+
   async function sendPasswordReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase) return setNotice('Database connection is not configured.')
@@ -219,11 +292,37 @@ export default function App() {
         <header className="dashboard-header">
           <a className="brand" href="#" aria-label="Islamic Academy dashboard">
             <span className="brand-mark"><MoonStar size={25} /></span>
-            <span><strong>Islamic Academy</strong><small>STUDENT PORTAL</small></span>
+            <span><strong>Islamic Academy</strong><small>{['admin', 'super_admin'].includes(userRole) ? 'ADMIN PORTAL' : 'STUDENT PORTAL'}</small></span>
           </a>
           <button className="dashboard-logout" onClick={async () => { await supabase?.auth.signOut(); setCurrentUser(null) }}>Sign out <ArrowRight size={15} /></button>
         </header>
         <main className="dashboard-main">
+          {['admin', 'super_admin'].includes(userRole) && <section className="admin-panel">
+            <div className="section-kicker">ACADEMY MANAGEMENT</div>
+            <h2>Admin Panel</h2>
+            <p className="admin-intro">Create and publish lessons for your academy courses.</p>
+            <form className="admin-lesson-form" onSubmit={createLesson}>
+              <label>Choose course
+                <select value={adminCourseId} onChange={e => setAdminCourseId(e.target.value)} required>
+                  <option value="">Select a course</option>
+                  {adminCourses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}
+                </select>
+              </label>
+              <label>Lesson title<input value={lessonTitle} onChange={e => setLessonTitle(e.target.value)} required maxLength={160} placeholder="e.g. Introduction to the lesson" /></label>
+              <label>Short description<input value={lessonDescription} onChange={e => setLessonDescription(e.target.value)} maxLength={500} placeholder="A brief lesson summary" /></label>
+              <label>Lesson content<textarea value={lessonContent} onChange={e => setLessonContent(e.target.value)} rows={5} placeholder="Write lesson notes or instructions..." /></label>
+              <div className="admin-form-grid">
+                <label>Video URL (optional)<input type="url" value={lessonVideoUrl} onChange={e => setLessonVideoUrl(e.target.value)} placeholder="https://..." /></label>
+                <label>PDF URL (optional)<input type="url" value={lessonPdfUrl} onChange={e => setLessonPdfUrl(e.target.value)} placeholder="https://..." /></label>
+              </div>
+              <div className="admin-form-bottom">
+                <label>Display order<input type="number" min="0" value={lessonOrder} onChange={e => setLessonOrder(e.target.value)} /></label>
+                <label className="admin-publish-toggle"><input type="checkbox" checked={lessonPublished} onChange={e => setLessonPublished(e.target.checked)} /> Publish lesson</label>
+              </div>
+              <button className="admin-submit-button" type="submit" disabled={adminBusy || !adminCourseId}>{adminBusy ? 'Saving lesson…' : 'Create lesson'}</button>
+            </form>
+            {adminNotice && <p className="admin-notice" role="status">{adminNotice}</p>}
+          </section>}
           <div className="dashboard-welcome">
             <div className="section-kicker">YOUR LEARNING SPACE</div>
             <h1>Assalamu Alaikum, <em>{studentName}</em></h1>
