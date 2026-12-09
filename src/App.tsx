@@ -75,7 +75,7 @@ export default function App() {
           <a href="#courses" onClick={() => setMenuOpen(false)}>Courses</a>
           <a href="#why-us" onClick={() => setMenuOpen(false)}>Why us</a>
           <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
-          <button className="nav-login" onClick={() => { setShowLogin(true); setMenuOpen(false) }}>Student login <ArrowRight size={15} /></button>
+          <button type="button" className="nav-login" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setNotice(''); setShowLogin(true); setMenuOpen(false) }}>Student login <ArrowRight size={15} /></button>
         </nav>
       </header>
 
