@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
@@ -18,11 +18,66 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [showLogin, setShowLogin] = useState(false)
   const [isRegister, setIsRegister] = useState(false)
+  const [forgotMode, setForgotMode] = useState(false)
+  const [recoveryMode, setRecoveryMode] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!supabase) return
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true)
+        setForgotMode(false)
+        setIsRegister(false)
+        setShowLogin(true)
+        setNotice('Choose a new password for your account.')
+      }
+    })
+    return () => subscription.unsubscribe()
+  }, [])
+
+  async function sendPasswordReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase) return setNotice('Database connection is not configured.')
+    setBusy(true)
+    setNotice('')
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin,
+      })
+      if (error) throw error
+      setNotice('Password reset email sent. Open the link in your email to choose a new password.')
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not send the reset email. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveNewPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase) return setNotice('Database connection is not configured.')
+    setBusy(true)
+    setNotice('')
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) throw error
+      setNotice('Your password has been changed. You can now sign in with your new password.')
+      setRecoveryMode(false)
+      setForgotMode(false)
+      setIsRegister(false)
+      setNewPassword('')
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not update password. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -137,7 +192,7 @@ export default function App() {
 
       <footer className="footer"><a className="brand footer-brand" href="#home"><span className="brand-mark"><MoonStar size={22} /></span><span><strong>Islamic Academy</strong><small>KNOWLEDGE • FAITH • GROWTH</small></span></a><span>© {new Date().getFullYear()} Islamic Academy. All rights reserved.</span><a href="#home">Back to top ↑</a></footer>
 
-      {showLogin && <div className="modal-backdrop" onClick={() => setShowLogin(false)}><section className="login-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setShowLogin(false)} aria-label="Close"><X /></button><span className="brand-mark modal-mark"><MoonStar size={24} /></span><div className="section-kicker">{isRegister ? 'JOIN OUR ACADEMY' : 'WELCOME BACK'}</div><h2>{isRegister ? 'Create student account' : 'Student sign in'}</h2><p className="modal-copy">{isRegister ? 'Create your account to begin your learning journey. Your account will start with student access.' : 'Sign in with the email address and password you used to register.'}</p><form onSubmit={handleAuth}>{isRegister && <label>Full name<input type="text" value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name" required autoComplete="name" /></label>}<label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required autoComplete="email" /></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={isRegister ? 'At least 6 characters' : 'Your password'} minLength={6} required autoComplete={isRegister ? 'new-password' : 'current-password'} /></label><button className="button-primary full-button" type="submit" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'} <ArrowRight size={17} /></button></form>{notice && <p className="notice" role="status">{notice}</p>}<p className="modal-copy" style={{textAlign:'center',marginTop:18,marginBottom:0}}>{isRegister ? 'Already have an account?' : 'New to the academy?'} <button type="button" onClick={() => { setIsRegister(!isRegister); setNotice(''); setPassword('') }} style={{border:0,background:'none',color:'#8a7040',fontWeight:700,cursor:'pointer'}}>{isRegister ? 'Sign in' : 'Create an account'}</button></p><div className="connection-note"><span className={isSupabaseConfigured ? 'status-dot connected' : 'status-dot'} /> {isSupabaseConfigured ? 'Secure authentication connected' : 'Database connection is not configured'}</div></section></div>}
+      {showLogin && <div className="modal-backdrop" onClick={() => setShowLogin(false)}><section className="login-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setShowLogin(false)} aria-label="Close"><X /></button><span className="brand-mark modal-mark"><MoonStar size={24} /></span><div className="section-kicker">{recoveryMode ? 'RESET PASSWORD' : forgotMode ? 'ACCOUNT RECOVERY' : isRegister ? 'JOIN OUR ACADEMY' : 'WELCOME BACK'}</div><h2>{recoveryMode ? 'Choose a new password' : forgotMode ? 'Forgot password?' : isRegister ? 'Create student account' : 'Student sign in'}</h2><p className="modal-copy">{recoveryMode ? 'Enter a new password for your account.' : forgotMode ? 'Enter the email address linked to your account. We will send you a password reset link.' : isRegister ? 'Create your account to begin your learning journey. Your account will start with student access.' : 'Sign in with the email address and password you used to register.'}</p>{recoveryMode ? <form onSubmit={saveNewPassword}><label>New password<input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="At least 6 characters" minLength={6} required autoComplete="new-password" /></label><button className="button-primary full-button" type="submit" disabled={busy}>{busy ? 'Please wait…' : 'Save new password'} <ArrowRight size={17} /></button></form> : forgotMode ? <form onSubmit={sendPasswordReset}><label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required autoComplete="email" /></label><button className="button-primary full-button" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send reset link'} <ArrowRight size={17} /></button></form> : <form onSubmit={handleAuth}>{isRegister && <label>Full name<input type="text" value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name" required autoComplete="name" /></label>}<label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required autoComplete="email" /></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={isRegister ? 'At least 6 characters' : 'Your password'} minLength={6} required autoComplete={isRegister ? 'new-password' : 'current-password'} /></label>{!isRegister && <button type="button" onClick={() => { setForgotMode(true); setNotice('') }} style={{border:0,background:'none',padding:0,color:'#8a7040',fontSize:11,fontWeight:700,cursor:'pointer'}}>Forgot password?</button>}<button className="button-primary full-button" type="submit" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'} <ArrowRight size={17} /></button></form>}{notice && <p className="notice" role="status">{notice}</p>}{!recoveryMode && <p className="modal-copy" style={{textAlign:'center',marginTop:18,marginBottom:0}}>{forgotMode ? 'Remembered your password?' : isRegister ? 'Already have an account?' : 'New to the academy?'} <button type="button" onClick={() => { if (forgotMode) setForgotMode(false); else setIsRegister(!isRegister); setNotice(''); setPassword('') }} style={{border:0,background:'none',color:'#8a7040',fontWeight:700,cursor:'pointer'}}>{forgotMode ? 'Back to sign in' : isRegister ? 'Sign in' : 'Create an account'}</button></p>}<div className="connection-note"><span className={isSupabaseConfigured ? 'status-dot connected' : 'status-dot'} /> {isSupabaseConfigured ? 'Secure authentication connected' : 'Database connection is not configured'}</div></section></div>}
     </div>
   )
 }
