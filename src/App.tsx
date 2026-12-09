@@ -422,8 +422,8 @@ export default function App() {
               <article className="admin-stat-card"><span className="admin-stat-icon"><BookMarked size={20}/></span><small>LESSONS</small><strong>{adminStatsLoading ? '—' : adminStats?.total_lessons ?? '—'}</strong></article>
               <article className="admin-stat-card"><span className="admin-stat-icon"><CalendarDays size={20}/></span><small>PENDING ENROLLMENTS</small><strong>{adminStatsLoading ? '—' : adminStats?.pending_enrollments ?? '—'}</strong></article>
             </div>
-          </section>
-          <section className="admin-panel">
+          </section>}
+          {['admin', 'super_admin'].includes(userRole) && <section className="admin-panel">
             <div className="section-kicker">ACADEMY MANAGEMENT</div>
             <h2>Admin Panel</h2>
             <p className="admin-intro">Create, edit, publish and manage lessons for your academy courses.</p>
