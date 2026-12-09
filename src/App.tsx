@@ -26,10 +26,13 @@ export default function App() {
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [currentUser, setCurrentUser] = useState<any>(null)
 
   useEffect(() => {
     if (!supabase) return
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+    supabase.auth.getSession().then(({ data }) => setCurrentUser(data.session?.user ?? null))
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      setCurrentUser(session?.user ?? null)
       if (event === 'PASSWORD_RECOVERY') {
         setRecoveryMode(true)
         setForgotMode(false)
@@ -106,13 +109,49 @@ export default function App() {
           password,
         })
         if (error) throw error
-        setNotice('You are signed in successfully. Your student dashboard will be available in the next stage.')
+        setNotice('Signed in successfully. Opening your student dashboard…')
       }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Something went wrong. Please try again.')
     } finally {
       setBusy(false)
     }
+  }
+
+  if (currentUser) {
+    const studentName = currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0] || 'Student'
+    return (
+      <div className="dashboard-shell">
+        <header className="dashboard-header">
+          <a className="brand" href="#" aria-label="Islamic Academy dashboard">
+            <span className="brand-mark"><MoonStar size={25} /></span>
+            <span><strong>Islamic Academy</strong><small>STUDENT PORTAL</small></span>
+          </a>
+          <button className="dashboard-logout" onClick={async () => { await supabase?.auth.signOut(); setCurrentUser(null) }}>Sign out <ArrowRight size={15} /></button>
+        </header>
+        <main className="dashboard-main">
+          <div className="dashboard-welcome">
+            <div className="section-kicker">YOUR LEARNING SPACE</div>
+            <h1>Assalamu Alaikum, <em>{studentName}</em></h1>
+            <p>Welcome to your student dashboard. Your learning journey starts here.</p>
+          </div>
+          <section className="student-profile">
+            <span className="profile-avatar"><GraduationCap size={25} /></span>
+            <div><strong>{studentName}</strong><small>{currentUser.email}</small></div>
+            <span className="student-status"><span /> Student account</span>
+          </section>
+          <div className="dashboard-section-heading"><div><div className="section-kicker">YOUR ACADEMIC OVERVIEW</div><h2>My learning</h2></div></div>
+          <div className="dashboard-grid">
+            <article className="dashboard-card"><span><BookOpen size={21} /></span><h3>My Courses</h3><p>Your enrolled courses and lessons will appear here when the academy assigns them.</p><small>COURSES</small></article>
+            <article className="dashboard-card"><span><CalendarDays size={21} /></span><h3>Class Schedule</h3><p>Your upcoming live classes and lesson timings will be shown here.</p><small>SCHEDULE</small></article>
+            <article className="dashboard-card"><span><ShieldCheck size={21} /></span><h3>Attendance</h3><p>Keep track of your class attendance and participation.</p><small>RECORD</small></article>
+            <article className="dashboard-card"><span><GraduationCap size={21} /></span><h3>Learning Progress</h3><p>Follow your lesson completion and progress through each course.</p><small>PROGRESS</small></article>
+          </div>
+          <div className="dashboard-note"><MoonStar size={19} /><p><strong>You're all set.</strong> Your account is active. Course content and class details will appear here as soon as the academy team sets up your enrolment.</p></div>
+        </main>
+        <footer className="dashboard-footer">© {new Date().getFullYear()} Islamic Academy · Knowledge • Faith • Growth</footer>
+      </div>
+    )
   }
 
   return (
