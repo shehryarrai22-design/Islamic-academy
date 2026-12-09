@@ -36,6 +36,9 @@ export default function App() {
   const [coursesLoading, setCoursesLoading] = useState(true)
   const [coursesNotice, setCoursesNotice] = useState('')
   const [selectedCourse, setSelectedCourse] = useState<any>(null)
+  const [lessons, setLessons] = useState<any[]>([])
+  const [lessonsLoading, setLessonsLoading] = useState(false)
+  const [lessonsNotice, setLessonsNotice] = useState('')
 
   useEffect(() => {
     if (!supabase) return
@@ -90,6 +93,35 @@ export default function App() {
     loadMyCourses()
     return () => { active = false }
   }, [currentUser?.id])
+
+  useEffect(() => {
+    if (!supabase || !currentUser || !selectedCourse?.id) {
+      setLessons([])
+      return
+    }
+    const client = supabase
+    let active = true
+    async function loadLessons() {
+      setLessonsLoading(true)
+      setLessonsNotice('')
+      try {
+        const { data, error } = await client.from('lessons')
+          .select('id, title, description, content, video_url, pdf_url, sort_order')
+          .eq('course_id', selectedCourse.id)
+          .eq('is_published', true)
+          .order('sort_order', { ascending: true })
+        if (error) throw error
+        if (active) setLessons(data || [])
+      } catch (error) {
+        if (active) setLessonsNotice(error instanceof Error ? error.message : 'Could not load course lessons.')
+      } finally {
+        if (active) setLessonsLoading(false)
+      }
+    }
+    loadLessons()
+    return () => { active = false }
+  }, [currentUser?.id, selectedCourse?.id])
+
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase || !currentUser) return
@@ -218,7 +250,9 @@ export default function App() {
             <h2>{selectedCourse.title}</h2>
             <p>{selectedCourse.description || 'Your course information will be provided by the academy.'}</p>
             <span className="course-detail-status">{selectedCourse.enrollmentStatus.toUpperCase()}</span>
-            <div className="course-lessons-heading"><h3>Course lessons</h3><p>Lessons and learning materials will appear here when your teacher adds them.</p></div>
+            <div className="course-lessons-heading"><h3>Course lessons</h3>
+              {lessonsLoading ? <p>Loading lessons…</p> : lessonsNotice ? <p role="status">{lessonsNotice}</p> : lessons.length ? <div className="lesson-list">{lessons.map((lesson: any, index: number) => <article className="lesson-item" key={lesson.id}><div className="lesson-number">{index + 1}</div><div className="lesson-body"><h4>{lesson.title}</h4>{lesson.description && <p>{lesson.description}</p>}{lesson.content && <div className="lesson-content">{lesson.content}</div>}<div className="lesson-links">{lesson.video_url && <a href={lesson.video_url} target="_blank" rel="noreferrer"><PlayCircle size={14} /> Watch lesson</a>}{lesson.pdf_url && <a href={lesson.pdf_url} target="_blank" rel="noreferrer"><BookMarked size={14} /> Open PDF</a>}</div></div></article>)}</div> : <p>No lessons have been published for this course yet.</p>}
+            </div>
           </section> : <div className="dashboard-grid">
             <article className="dashboard-card courses-dashboard-card"><span><BookOpen size={21} /></span><h3>My Courses</h3>
               {coursesLoading ? <p>Loading your courses…</p> : coursesNotice ? <p>{coursesNotice}</p> : myCourses.length ? <div className="my-course-list">{myCourses.map((course: any) => <button type="button" className="my-course-item" key={course.id} onClick={() => setSelectedCourse(course)}><strong>{course.title}</strong><small>{course.enrollmentStatus.toUpperCase()}</small>{course.description && <p>{course.description}</p>}<span className="course-open-label">Open course →</span></button>)}</div> : <p>You are not enrolled in any courses yet. Your courses will appear here after the academy enrols you.</p>}
