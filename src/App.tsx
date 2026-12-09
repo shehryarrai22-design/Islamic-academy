@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowRight, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X } from 'lucide-react'
+import { ArrowRight, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X, UserRound, Pencil, Save } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
 const courses = [
@@ -27,6 +27,11 @@ export default function App() {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [currentUser, setCurrentUser] = useState<any>(null)
+  const [profileName, setProfileName] = useState('')
+  const [profilePhone, setProfilePhone] = useState('')
+  const [profileEditing, setProfileEditing] = useState(false)
+  const [profileBusy, setProfileBusy] = useState(false)
+  const [profileNotice, setProfileNotice] = useState('')
 
   useEffect(() => {
     if (!supabase) return
@@ -44,6 +49,35 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [])
 
+  useEffect(() => {
+    if (!supabase || !currentUser) return
+    let active = true
+    supabase.from('profiles').select('full_name, phone').eq('id', currentUser.id).maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) { setProfileNotice('Could not load profile details.'); return }
+        setProfileName(data?.full_name || currentUser.user_metadata?.full_name || '')
+        setProfilePhone(data?.phone || '')
+      })
+    return () => { active = false }
+  }, [currentUser?.id])
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !currentUser) return
+    setProfileBusy(true)
+    setProfileNotice('')
+    try {
+      const { error } = await supabase.from('profiles').update({ full_name: profileName.trim(), phone: profilePhone.trim() || null }).eq('id', currentUser.id)
+      if (error) throw error
+      await supabase.auth.updateUser({ data: { full_name: profileName.trim() } })
+      setCurrentUser((user: any) => user ? { ...user, user_metadata: { ...user.user_metadata, full_name: profileName.trim() } } : user)
+      setProfileEditing(false)
+      setProfileNotice('Your profile has been updated.')
+    } catch (error) {
+      setProfileNotice(error instanceof Error ? error.message : 'Could not save profile. Please try again.')
+    } finally { setProfileBusy(false) }
+  }
   async function sendPasswordReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase) return setNotice('Database connection is not configured.')
@@ -135,10 +169,18 @@ export default function App() {
             <h1>Assalamu Alaikum, <em>{studentName}</em></h1>
             <p>Welcome to your student dashboard. Your learning journey starts here.</p>
           </div>
-          <section className="student-profile">
-            <span className="profile-avatar"><GraduationCap size={25} /></span>
-            <div><strong>{studentName}</strong><small>{currentUser.email}</small></div>
-            <span className="student-status"><span /> Student account</span>
+          <section className="student-profile student-profile-panel">
+            <div className="profile-heading">
+              <span className="profile-avatar"><UserRound size={24} /></span>
+              <div><strong>My Profile</strong><small>{currentUser.email}</small></div>
+              {!profileEditing && <button className="profile-edit-button" onClick={() => { setProfileNotice(''); setProfileEditing(true) }}><Pencil size={14} /> Edit profile</button>}
+            </div>
+            {profileEditing ? <form className="profile-form" onSubmit={saveProfile}>
+              <label>Full name<input value={profileName} onChange={e => setProfileName(e.target.value)} required maxLength={100} /></label>
+              <label>Phone number<input type="tel" value={profilePhone} onChange={e => setProfilePhone(e.target.value)} placeholder="Optional" maxLength={30} /></label>
+              <div className="profile-actions"><button className="profile-save-button" type="submit" disabled={profileBusy}><Save size={15} /> {profileBusy ? 'Saving…' : 'Save changes'}</button><button className="profile-cancel-button" type="button" onClick={() => { setProfileEditing(false); setProfileNotice('') }}>Cancel</button></div>
+            </form> : <div className="profile-details"><div><small>FULL NAME</small><strong>{profileName || studentName}</strong></div><div><small>PHONE NUMBER</small><strong>{profilePhone || 'Not added'}</strong></div><span className="student-status"><span /> Student account</span></div>}
+            {profileNotice && <p className="profile-notice" role="status">{profileNotice}</p>}
           </section>
           <div className="dashboard-section-heading"><div><div className="section-kicker">YOUR ACADEMIC OVERVIEW</div><h2>My learning</h2></div></div>
           <div className="dashboard-grid">
