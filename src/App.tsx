@@ -72,6 +72,11 @@ export default function App() {
   const [teacherEmail, setTeacherEmail] = useState('')
   const [teacherPhone, setTeacherPhone] = useState('')
   const [teacherInviteBusy, setTeacherInviteBusy] = useState(false)
+  const [academyEnrollments, setAcademyEnrollments] = useState<any[]>([])
+  const [enrollmentsLoading, setEnrollmentsLoading] = useState(false)
+  const [enrollmentsNotice, setEnrollmentsNotice] = useState('')
+  const [enrollmentSearch, setEnrollmentSearch] = useState('')
+  const [enrollmentActionId, setEnrollmentActionId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!supabase) {
@@ -152,6 +157,21 @@ export default function App() {
         if (error) setTeachersNotice(error.message)
         else setAcademyTeachers(data || [])
         setTeachersLoading(false)
+      })
+    return () => { active = false }
+  }, [userRole, activeAdminPage])
+
+  useEffect(() => {
+    if (!supabase || !['admin', 'super_admin'].includes(userRole) || activeAdminPage !== 'enrollments') return
+    let active = true
+    setEnrollmentsLoading(true)
+    setEnrollmentsNotice('')
+    supabase.rpc('get_academy_enrollments')
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setEnrollmentsNotice(error.message)
+        else setAcademyEnrollments(data || [])
+        setEnrollmentsLoading(false)
       })
     return () => { active = false }
   }, [userRole, activeAdminPage])
@@ -251,6 +271,50 @@ export default function App() {
     loadLessons()
     return () => { active = false }
   }, [currentUser?.id, selectedCourse?.id])
+
+  async function refreshEnrollments() {
+    if (!supabase) return
+    setEnrollmentsLoading(true)
+    setEnrollmentsNotice('')
+    const { data, error } = await supabase.rpc('get_academy_enrollments')
+    if (error) setEnrollmentsNotice(error.message)
+    else setAcademyEnrollments(data || [])
+    setEnrollmentsLoading(false)
+  }
+
+  async function updateEnrollmentStatus(enrollment: any, status: string) {
+    if (!supabase) return
+    setEnrollmentActionId(enrollment.enrollment_id)
+    setEnrollmentsNotice('')
+    try {
+      const { error } = await supabase.from('enrollments')
+        .update({ status })
+        .eq('id', enrollment.enrollment_id)
+      if (error) throw error
+      setAcademyEnrollments(rows => rows.map(row => row.enrollment_id === enrollment.enrollment_id ? { ...row, status } : row))
+      setEnrollmentsNotice('Enrollment status updated successfully.')
+    } catch (error) {
+      setEnrollmentsNotice(error instanceof Error ? error.message : 'Could not update this enrollment.')
+    } finally {
+      setEnrollmentActionId(null)
+    }
+  }
+
+  async function removeEnrollment(enrollment: any) {
+    if (!supabase || !window.confirm('Remove this student from "' + (enrollment.course_title || 'this course') + '"? This cannot be undone.')) return
+    setEnrollmentActionId(enrollment.enrollment_id)
+    setEnrollmentsNotice('')
+    try {
+      const { error } = await supabase.from('enrollments').delete().eq('id', enrollment.enrollment_id)
+      if (error) throw error
+      setAcademyEnrollments(rows => rows.filter(row => row.enrollment_id !== enrollment.enrollment_id))
+      setEnrollmentsNotice('Enrollment removed successfully.')
+    } catch (error) {
+      setEnrollmentsNotice(error instanceof Error ? error.message : 'Could not remove this enrollment.')
+    } finally {
+      setEnrollmentActionId(null)
+    }
+  }
 
   async function inviteTeacher(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -694,9 +758,37 @@ export default function App() {
               </table></div>
             })()}
           </section>}
-          {['enrollments', 'settings'].includes(activeAdminPage) && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
-            <div className="section-kicker">NEXT DEVELOPMENT STAGE</div>
-            <h2>{({ teachers: 'Teacher Management', enrollments: 'Enrollment Management', settings: 'Academy Settings' } as Record<string, string>)[activeAdminPage]}</h2>
+          {activeAdminPage === 'enrollments' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel enrollment-management">
+            <div className="students-heading-row">
+              <div><div className="section-kicker">STUDENT COURSE REGISTRATIONS</div><h2>Enrollment Management</h2><p className="admin-intro">Review student registrations and manage course access.</p></div>
+              <div className="teacher-heading-actions"><span className="students-count">{academyEnrollments.length} TOTAL</span><button type="button" className="admin-submit-button" onClick={refreshEnrollments} disabled={enrollmentsLoading}>{enrollmentsLoading ? 'Refreshing…' : 'Refresh'}</button></div>
+            </div>
+            <label className="student-search-label">Search enrollments<input type="search" value={enrollmentSearch} onChange={e => setEnrollmentSearch(e.target.value)} placeholder="Search student, email or course..." /></label>
+            {enrollmentsNotice && <p className="admin-notice" role="status">{enrollmentsNotice}</p>}
+            {enrollmentsLoading ? <p className="admin-empty-lessons">Loading enrollments…</p> : (() => {
+              const filteredEnrollments = academyEnrollments.filter((item: any) => [item.student_name, item.student_email, item.course_title, item.status].some(value => String(value || '').toLowerCase().includes(enrollmentSearch.toLowerCase())))
+              return <div className="students-table-wrap"><table className="students-table enrollment-table">
+                <thead><tr><th>#</th><th>Student</th><th>Email / Phone</th><th>Course</th><th>Enrolled</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>{filteredEnrollments.map((item: any, index: number) => <tr key={item.enrollment_id}>
+                  <td>{String(index + 1).padStart(2, '0')}</td>
+                  <td><strong>{item.student_name || 'Name not provided'}</strong></td>
+                  <td>{item.student_email || '—'}<small className="enrollment-phone">{item.student_phone || 'Phone not provided'}</small></td>
+                  <td>{item.course_title || 'Course unavailable'}</td>
+                  <td>{item.enrolled_at ? new Date(item.enrolled_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td>
+                  <td><span className={'enrollment-status enrollment-status-' + String(item.status || 'pending').toLowerCase()}>{item.status || 'pending'}</span></td>
+                  <td><div className="enrollment-actions">
+                    <button type="button" onClick={() => updateEnrollmentStatus(item, 'approved')} disabled={enrollmentActionId === item.enrollment_id || item.status === 'approved'}>Approve</button>
+                    <button type="button" onClick={() => updateEnrollmentStatus(item, 'rejected')} disabled={enrollmentActionId === item.enrollment_id || item.status === 'rejected'}>Reject</button>
+                    <button type="button" className="enrollment-remove" onClick={() => removeEnrollment(item)} disabled={enrollmentActionId === item.enrollment_id}>Remove</button>
+                  </div></td>
+                </tr>)}
+                {!filteredEnrollments.length && <tr><td colSpan={7} className="students-empty-cell">{enrollmentSearch ? 'No enrollments match your search.' : 'No student enrollments yet. New registrations will appear here.'}</td></tr>}
+                </tbody>
+              </table></div>
+            })()}
+          </section>}
+          {activeAdminPage === 'settings' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel admin-placeholder-page">
+            <div className="section-kicker">NEXT DEVELOPMENT STAGE</div><h2>Academy Settings</h2>
             <p className="admin-intro">This workspace will be built in its own development stage.</p>
             <div className="admin-empty-lessons">No management controls are available here yet.</div>
           </section>}
