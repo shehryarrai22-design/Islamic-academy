@@ -59,6 +59,7 @@ export default function App() {
   const [publicCoursesLoading, setPublicCoursesLoading] = useState(true)
   const [publicCoursesNotice, setPublicCoursesNotice] = useState('')
   const [adminControlOpen, setAdminControlOpen] = useState(false)
+  const [activeAdminPage, setActiveAdminPage] = useState('dashboard')
 
   useEffect(() => {
     if (!supabase) {
@@ -502,12 +503,18 @@ export default function App() {
               {adminControlOpen ? 'Close Admin Control' : 'Admin Control'} <span aria-hidden="true">{adminControlOpen ? '−' : '⌄'}</span>
             </button>
             {adminControlOpen && <div className="admin-control-options">
-              <button type="button" onClick={() => { document.getElementById('course-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setAdminControlOpen(false) }}>Create & Manage Courses</button>
-              <button type="button" onClick={() => { document.getElementById('lesson-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setAdminControlOpen(false) }}>Create & Manage Lessons</button>
-              <button type="button" onClick={() => { document.querySelector('.admin-dashboard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setAdminControlOpen(false) }}>Dashboard Statistics</button>
+              {[
+                ['dashboard', 'Dashboard'],
+                ['courses', 'Manage Courses'],
+                ['lessons', 'Manage Lessons'],
+                ['students', 'Manage Students'],
+                ['teachers', 'Manage Teachers'],
+                ['enrollments', 'Manage Enrollments'],
+                ['settings', 'Academy Settings'],
+              ].map(([page, label]) => <button type="button" key={page} className={activeAdminPage === page ? 'active' : ''} onClick={() => { setActiveAdminPage(page); setAdminControlOpen(false) }}>{label}</button>)}
             </div>}
           </div>}
-          {['admin', 'super_admin'].includes(userRole) && <section className="admin-dashboard">
+          {['admin', 'super_admin'].includes(userRole) && <section className="admin-dashboard" style={{ display: activeAdminPage === "dashboard" ? "block" : "none" }}>
             <div className="admin-dashboard-heading">
               <div><div className="section-kicker">AT A GLANCE</div><h2>Academy Dashboard</h2><p>Live overview of your academy records.</p></div>
               <button type="button" className="admin-stats-refresh" onClick={async () => {
@@ -528,11 +535,11 @@ export default function App() {
               <article className="admin-stat-card"><span className="admin-stat-icon"><CalendarDays size={20}/></span><small>PENDING ENROLLMENTS</small><strong>{adminStatsLoading ? '—' : adminStats?.pending_enrollments ?? '—'}</strong></article>
             </div>
           </section>}
-          {['admin', 'super_admin'].includes(userRole) && <section className="admin-panel">
+          {['admin', 'super_admin'].includes(userRole) && <section className="admin-panel" style={{ display: activeAdminPage === "courses" || activeAdminPage === "lessons" ? "block" : "none" }}>
             <div className="section-kicker">ACADEMY MANAGEMENT</div>
             <h2>Admin Panel</h2>
             <p className="admin-intro">Create, edit, publish and manage lessons for your academy courses.</p>
-            <section className="admin-existing-lessons" id="course-management">
+            <section className="admin-existing-lessons" id="course-management" style={{ display: activeAdminPage === "courses" ? "block" : "none" }}>
               <h3>Manage courses</h3>
               <form className="admin-lesson-form" onSubmit={saveCourse}>
                 <label>Course title<input value={courseTitle} onChange={e => setCourseTitle(e.target.value)} required maxLength={160} placeholder="Enter course name" /></label>
@@ -552,7 +559,7 @@ export default function App() {
                 </article>) : <p className="admin-empty-lessons">No courses have been created yet.</p>}
               </div>
             </section>
-            <form className="admin-lesson-form" id="lesson-management" onSubmit={editingLessonId ? saveLessonChanges : createLesson}>
+            <form className="admin-lesson-form" id="lesson-management" style={{ display: activeAdminPage === "lessons" ? "grid" : "none" }} onSubmit={editingLessonId ? saveLessonChanges : createLesson}>
               <label>Choose course
                 <select value={adminCourseId} onChange={e => setAdminCourseId(e.target.value)} required>
                   <option value="">Select a course</option>
@@ -574,9 +581,15 @@ export default function App() {
               {editingLessonId && <button className="admin-cancel-edit" type="button" onClick={() => { setEditingLessonId(null); setLessonTitle(''); setLessonDescription(''); setLessonContent(''); setLessonVideoUrl(''); setLessonPdfUrl(''); setLessonOrder('1'); setLessonPublished(true); setAdminNotice('Edit cancelled.') }}>Cancel editing</button>}
             </form>
             {adminNotice && <p className="admin-notice" role="status">{adminNotice}</p>}
-            <div className="admin-existing-lessons"><h3>Manage course lessons</h3>{adminLessons.length ? adminLessons.map((lesson: any) => <article className="admin-existing-lesson" key={lesson.id}><div className="admin-existing-info"><strong>{lesson.sort_order}. {lesson.title}</strong><span className={lesson.is_published ? 'lesson-status published' : 'lesson-status unpublished'}>{lesson.is_published ? 'Published' : 'Draft'}</span></div><div className="admin-existing-actions"><button type="button" onClick={() => startEditLesson(lesson)} disabled={adminBusy}>Edit</button><button type="button" onClick={() => toggleLessonPublished(lesson)} disabled={adminBusy}>{lesson.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteLesson(lesson)} disabled={adminBusy}>Delete</button></div></article>) : <p className="admin-empty-lessons">No lessons have been added to this course yet.</p>}</div>
+            <div className="admin-existing-lessons" style={{ display: activeAdminPage === "lessons" ? "block" : "none" }}><h3>Manage course lessons</h3>{adminLessons.length ? adminLessons.map((lesson: any) => <article className="admin-existing-lesson" key={lesson.id}><div className="admin-existing-info"><strong>{lesson.sort_order}. {lesson.title}</strong><span className={lesson.is_published ? 'lesson-status published' : 'lesson-status unpublished'}>{lesson.is_published ? 'Published' : 'Draft'}</span></div><div className="admin-existing-actions"><button type="button" onClick={() => startEditLesson(lesson)} disabled={adminBusy}>Edit</button><button type="button" onClick={() => toggleLessonPublished(lesson)} disabled={adminBusy}>{lesson.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteLesson(lesson)} disabled={adminBusy}>Delete</button></div></article>) : <p className="admin-empty-lessons">No lessons have been added to this course yet.</p>}</div>
           </section>}
-          <div className="dashboard-welcome">
+          {['students', 'teachers', 'enrollments', 'settings'].includes(activeAdminPage) && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel">
+            <div className="section-kicker">ACADEMY MANAGEMENT</div>
+            <h2>{({ students: 'Manage Students', teachers: 'Manage Teachers', enrollments: 'Manage Enrollments', settings: 'Academy Settings' } as Record<string, string>)[activeAdminPage]}</h2>
+            <p className="admin-intro">This management area is planned for the next development stage. Your existing courses, lessons and dashboard remain available from Admin Control.</p>
+            <div className="admin-empty-lessons">This section is not active yet. We will build its controls before enabling changes here.</div>
+          </section>}
+          <div className="dashboard-welcome" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
             <div className="section-kicker">YOUR LEARNING SPACE</div>
             <h1>Assalamu Alaikum, <em>{studentName}</em></h1>
             <p>Welcome to your student dashboard. Your learning journey starts here.</p>
