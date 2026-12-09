@@ -74,3 +74,12 @@
 .students-table td strong{color:#244638;font-size:12px}
 .students-empty-cell{text-align:center!important;padding:30px!important;color:#879188!important}
 @media(max-width:560px){.students-heading-row{flex-direction:column}.students-count{margin-bottom:10px}.student-search-label{max-width:none}}
+
+
+/* Refined Add Teacher action */
+.teacher-heading-actions{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.teacher-heading-actions .admin-submit-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:11px 19px;border:1px solid #b69a5c;border-radius:5px;background:linear-gradient(135deg,#145343 0%,#0b3d32 100%);color:#fff;font:700 11px 'DM Sans',sans-serif;letter-spacing:.025em;box-shadow:0 5px 14px #0b3d3226;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease,background .18s ease}
+.teacher-heading-actions .admin-submit-button:hover{transform:translateY(-2px);border-color:#d6bd83;background:linear-gradient(135deg,#1b6652 0%,#104638 100%);box-shadow:0 9px 20px #0b3d3233}
+.teacher-heading-actions .admin-submit-button:focus-visible{outline:3px solid #d6bd83;outline-offset:3px}
+.teacher-heading-actions .admin-submit-button:active{transform:translateY(0);box-shadow:0 3px 8px #0b3d3226}
+@media(max-width:560px){.teacher-heading-actions{width:100%;justify-content:space-between;flex-wrap:wrap}.teacher-heading-actions .admin-submit-button{flex:1}}
