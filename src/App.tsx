@@ -611,7 +611,7 @@ export default function App() {
             {profileNotice && <p className="profile-notice" role="status">{profileNotice}</p>}
           </section>
           <div className="dashboard-section-heading" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'flex' }}><div><div className="section-kicker">YOUR ACADEMIC OVERVIEW</div><h2>{selectedCourse ? selectedCourse.title : 'My learning'}</h2></div></div>
-          {selectedCourse ? <section className="course-detail-panel">
+          {selectedCourse ? <section className="course-detail-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
             <button className="course-back-button" onClick={() => setSelectedCourse(null)}>← Back to My Courses</button>
             <div className="course-detail-icon"><BookOpen size={25} /></div>
             <div className="section-kicker">YOUR ENROLLED COURSE</div>
@@ -621,7 +621,7 @@ export default function App() {
             <div className="course-lessons-heading"><h3>Course lessons</h3>
               {lessonsLoading ? <p>Loading lessons…</p> : lessonsNotice ? <p role="status">{lessonsNotice}</p> : lessons.length ? <div className="lesson-list">{lessons.map((lesson: any, index: number) => <article className={expandedLessonId === lesson.id ? 'lesson-item lesson-item-open' : 'lesson-item'} key={lesson.id}><div className="lesson-number">{index + 1}</div><div className="lesson-body"><button type="button" className="lesson-open-button" aria-expanded={expandedLessonId === lesson.id} onClick={() => setExpandedLessonId(current => current === lesson.id ? null : lesson.id)}><span>{lesson.title}</span><span className="lesson-open-label">{expandedLessonId === lesson.id ? 'Close lesson −' : 'Open lesson +'}</span></button>{expandedLessonId === lesson.id && <div className="lesson-expanded">{lesson.description && <p>{lesson.description}</p>}{lesson.content && <div className="lesson-content">{lesson.content}</div>}<div className="lesson-links">{lesson.video_url && <a href={lesson.video_url} target="_blank" rel="noreferrer"><PlayCircle size={14} /> Watch lesson</a>}{lesson.pdf_url && <a href={lesson.pdf_url} target="_blank" rel="noreferrer"><BookMarked size={14} /> Open PDF</a>}{!lesson.content && !lesson.video_url && !lesson.pdf_url && <p>Lesson details will be added by the academy.</p>}</div></div>}</div></article>)}</div> : <p>No lessons have been published for this course yet.</p>}
             </div>
-          </section> : <div className="dashboard-grid">
+          </section> : <div className="dashboard-grid" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'grid' }}>
             <article className="dashboard-card courses-dashboard-card"><span><BookOpen size={21} /></span><h3>My Courses</h3>
               {coursesLoading ? <p>Loading your courses…</p> : coursesNotice ? <p>{coursesNotice}</p> : myCourses.length ? <div className="my-course-list">{myCourses.map((course: any) => <button type="button" className="my-course-item" key={course.id} onClick={() => setSelectedCourse(course)}><strong>{course.title}</strong><small>{course.enrollmentStatus.toUpperCase()}</small>{course.description && <p>{course.description}</p>}<span className="course-open-label">Open course →</span></button>)}</div> : <p>You are not enrolled in any courses yet. Your courses will appear here after the academy enrols you.</p>}
               <small>COURSES</small></article>
