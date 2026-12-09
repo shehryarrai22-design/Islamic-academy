@@ -82,7 +82,9 @@ export default function App() {
         if (courseError) throw courseError
         if (active) setMyCourses((courseRows || []).map((course: any) => ({ ...course, enrollmentStatus: enrollments?.find((item: any) => item.course_id === course.id)?.status || 'pending' })))
       } catch (error) {
-        if (active) setCoursesNotice(error instanceof Error ? error.message : 'Could not load your courses.')
+        console.error('My Courses loading failed:', error)
+        const message = typeof error === 'object' && error !== null && 'message' in error ? String((error as { message: unknown }).message) : error instanceof Error ? error.message : 'Unknown database error'
+        if (active) setCoursesNotice(message)
       } finally { if (active) setCoursesLoading(false) }
     }
     loadMyCourses()
