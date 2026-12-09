@@ -58,6 +58,7 @@ export default function App() {
   const [publicCourses, setPublicCourses] = useState<any[]>([])
   const [publicCoursesLoading, setPublicCoursesLoading] = useState(true)
   const [publicCoursesNotice, setPublicCoursesNotice] = useState('')
+  const [adminControlOpen, setAdminControlOpen] = useState(false)
 
   useEffect(() => {
     if (!supabase) {
@@ -496,6 +497,16 @@ export default function App() {
           <button className="dashboard-logout" onClick={async () => { await supabase?.auth.signOut(); setCurrentUser(null) }}>Sign out <ArrowRight size={15} /></button>
         </header>
         <main className="dashboard-main">
+          {['admin', 'super_admin'].includes(userRole) && <div className="admin-control-menu">
+            <button type="button" className="admin-submit-button" aria-expanded={adminControlOpen} onClick={() => setAdminControlOpen(open => !open)}>
+              {adminControlOpen ? 'Close Admin Control' : 'Admin Control'} <span aria-hidden="true">{adminControlOpen ? '−' : '⌄'}</span>
+            </button>
+            {adminControlOpen && <div className="admin-control-options">
+              <button type="button" onClick={() => { document.getElementById('course-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setAdminControlOpen(false) }}>Create & Manage Courses</button>
+              <button type="button" onClick={() => { document.getElementById('lesson-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setAdminControlOpen(false) }}>Create & Manage Lessons</button>
+              <button type="button" onClick={() => { document.querySelector('.admin-dashboard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setAdminControlOpen(false) }}>Dashboard Statistics</button>
+            </div>}
+          </div>}
           {['admin', 'super_admin'].includes(userRole) && <section className="admin-dashboard">
             <div className="admin-dashboard-heading">
               <div><div className="section-kicker">AT A GLANCE</div><h2>Academy Dashboard</h2><p>Live overview of your academy records.</p></div>
@@ -521,7 +532,7 @@ export default function App() {
             <div className="section-kicker">ACADEMY MANAGEMENT</div>
             <h2>Admin Panel</h2>
             <p className="admin-intro">Create, edit, publish and manage lessons for your academy courses.</p>
-            <section className="admin-existing-lessons">
+            <section className="admin-existing-lessons" id="course-management">
               <h3>Manage courses</h3>
               <form className="admin-lesson-form" onSubmit={saveCourse}>
                 <label>Course title<input value={courseTitle} onChange={e => setCourseTitle(e.target.value)} required maxLength={160} placeholder="Enter course name" /></label>
@@ -541,7 +552,7 @@ export default function App() {
                 </article>) : <p className="admin-empty-lessons">No courses have been created yet.</p>}
               </div>
             </section>
-            <form className="admin-lesson-form" onSubmit={editingLessonId ? saveLessonChanges : createLesson}>
+            <form className="admin-lesson-form" id="lesson-management" onSubmit={editingLessonId ? saveLessonChanges : createLesson}>
               <label>Choose course
                 <select value={adminCourseId} onChange={e => setAdminCourseId(e.target.value)} required>
                   <option value="">Select a course</option>
