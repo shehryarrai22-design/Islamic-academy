@@ -598,7 +598,7 @@ export default function App() {
             <h1>Assalamu Alaikum, <em>{studentName}</em></h1>
             <p>Welcome to your student dashboard. Your learning journey starts here.</p>
           </div>
-          <section className="student-profile student-profile-panel">
+          <section className="student-profile student-profile-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
             <div className="profile-heading">
               <span className="profile-avatar"><UserRound size={24} /></span>
               <div><strong>My Profile</strong><small>{currentUser.email}</small></div>
@@ -611,7 +611,7 @@ export default function App() {
             </form> : <div className="profile-details"><div><small>FULL NAME</small><strong>{profileName || studentName}</strong></div><div><small>PHONE NUMBER</small><strong>{profilePhone || 'Not added'}</strong></div><span className="student-status"><span /> Student account</span></div>}
             {profileNotice && <p className="profile-notice" role="status">{profileNotice}</p>}
           </section>
-          <div className="dashboard-section-heading"><div><div className="section-kicker">YOUR ACADEMIC OVERVIEW</div><h2>{selectedCourse ? selectedCourse.title : 'My learning'}</h2></div></div>
+          <div className="dashboard-section-heading" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'flex' }}><div><div className="section-kicker">YOUR ACADEMIC OVERVIEW</div><h2>{selectedCourse ? selectedCourse.title : 'My learning'}</h2></div></div>
           {selectedCourse ? <section className="course-detail-panel">
             <button className="course-back-button" onClick={() => setSelectedCourse(null)}>← Back to My Courses</button>
             <div className="course-detail-icon"><BookOpen size={25} /></div>
@@ -630,7 +630,7 @@ export default function App() {
             <article className="dashboard-card"><span><ShieldCheck size={21} /></span><h3>Attendance</h3><p>Keep track of your class attendance and participation.</p><small>RECORD</small></article>
             <article className="dashboard-card"><span><GraduationCap size={21} /></span><h3>Learning Progress</h3><p>Follow your lesson completion and progress through each course.</p><small>PROGRESS</small></article>
           </div>}
-          <div className="dashboard-note"><MoonStar size={19} /><p><strong>You're all set.</strong> Your account is active. Course content and class details will appear here as soon as the academy team sets up your enrolment.</p></div>
+          <div className="dashboard-note" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'flex' }}><MoonStar size={19} /><p><strong>You're all set.</strong> Your account is active. Course content and class details will appear here as soon as the academy team sets up your enrolment.</p></div>
         </main>
         <footer className="dashboard-footer">© {new Date().getFullYear()} Islamic Academy · Knowledge • Faith • Growth</footer>
       </div>
