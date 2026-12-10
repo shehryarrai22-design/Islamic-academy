@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, Bell, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X, UserRound, Pencil, Save } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
-import LiveClassroom from './components/LiveClassroom'
 
 function getEnrollmentStatusLabel(status: string) {
   const normalized = (status || 'pending').toLowerCase()
@@ -48,7 +47,6 @@ export default function App() {
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [myCourses, setMyCourses] = useState<any[]>([])
   const [classSessions, setClassSessions] = useState<any[]>([])
-  const [selectedLiveClass, setSelectedLiveClass] = useState<any>(null)
   const [classSessionsLoading, setClassSessionsLoading] = useState(false)
   const [classSessionsNotice, setClassSessionsNotice] = useState('')
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([])
@@ -1129,7 +1127,6 @@ export default function App() {
     const studentName = currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0] || 'Student'
     return (
       <div className="dashboard-shell">
-        {selectedLiveClass && <LiveClassroom sessionId={selectedLiveClass.id} title={selectedLiveClass.title} onClose={() => setSelectedLiveClass(null)} />}
         <header className="dashboard-header">
           <a className="brand" href="#" aria-label="Islamic Academy dashboard">
             <span className="brand-mark"><MoonStar size={25} /></span>
@@ -1296,7 +1293,7 @@ export default function App() {
                   {item.description && <p>{item.description}</p>}
                   {item.meeting_url && <a href={item.meeting_url} target="_blank" rel="noreferrer">Open meeting link</a>}
                 </div>
-                <div className="admin-existing-actions"><button type="button" onClick={() => setSelectedLiveClass(item)}>Open live classroom</button><button type="button" onClick={() => startEditClass(item)} disabled={classBusy}>Edit</button><button type="button" onClick={() => toggleClassPublished(item)} disabled={classBusy}>{item.is_published ? 'Hide' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteClassSession(item)} disabled={classBusy}>Delete</button></div>
+                <div className="admin-existing-actions"><button type="button" onClick={() => startEditClass(item)} disabled={classBusy}>Edit</button><button type="button" onClick={() => toggleClassPublished(item)} disabled={classBusy}>{item.is_published ? 'Hide' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteClassSession(item)} disabled={classBusy}>Delete</button></div>
               </article>) : <p className="admin-empty-lessons">No classes scheduled yet. Use the form above to create your first class.</p>}
             </div>
             <div className="admin-existing-lessons attendance-management-panel">
@@ -1455,7 +1452,7 @@ export default function App() {
                 <small>{session.courses?.title || 'Academy class'}</small>
                 <p>{new Date(session.scheduled_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
                 {session.description && <p>{session.description}</p>}
-                <button type="button" className="live-class-join-button" onClick={() => setSelectedLiveClass(session)}>Join live classroom <ArrowRight size={15} /></button>
+                
               </div>)}</div> : <p>No upcoming classes have been scheduled yet. Your published class timings will appear here.</p>}
               <small>SCHEDULE</small></article>
             <article className="dashboard-card student-attendance-card"><span><ShieldCheck size={21} /></span><h3>Attendance</h3>
