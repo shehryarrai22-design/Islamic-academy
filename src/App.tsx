@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowRight, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X, UserRound, Pencil, Save } from 'lucide-react'
+import { ArrowRight, Bell, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X, UserRound, Pencil, Save } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
 function getEnrollmentStatusLabel(status: string) {
@@ -46,6 +46,9 @@ export default function App() {
   const [accountConfirmPassword, setAccountConfirmPassword] = useState('')
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [myCourses, setMyCourses] = useState<any[]>([])
+  const [notifications, setNotifications] = useState<any[]>([])
+  const [notificationsLoading, setNotificationsLoading] = useState(false)
+  const [notificationsNotice, setNotificationsNotice] = useState('')
   const [coursesLoading, setCoursesLoading] = useState(true)
   const [coursesNotice, setCoursesNotice] = useState('')
   const [selectedCourse, setSelectedCourse] = useState<any>(null)
@@ -267,6 +270,27 @@ export default function App() {
   }, [currentUser?.id])
 
   useEffect(() => {
+    if (!supabase || !currentUser || ['admin', 'super_admin'].includes(userRole)) {
+      setNotifications([])
+      return
+    }
+    let active = true
+    setNotificationsLoading(true)
+    setNotificationsNotice('')
+    supabase.from('notifications').select('id, title, message, type, is_read, created_at')
+      .eq('user_id', currentUser.id)
+      .order('created_at', { ascending: false })
+      .limit(50)
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setNotificationsNotice('Notifications could not be loaded. Please try again.')
+        else setNotifications(data || [])
+        setNotificationsLoading(false)
+      })
+    return () => { active = false }
+  }, [currentUser?.id, userRole])
+
+  useEffect(() => {
     if (!supabase || !currentUser || !selectedCourse?.id) {
       setLessons([])
       return
@@ -366,6 +390,16 @@ export default function App() {
     } finally {
       setEnrollmentActionId(null)
     }
+  }
+
+  async function markNotificationRead(notification: any) {
+    if (!supabase || !currentUser || notification.is_read) return
+    const { error } = await supabase.from('notifications').update({ is_read: true }).eq('id', notification.id).eq('user_id', currentUser.id)
+    if (error) {
+      setNotificationsNotice('Could not update this notification. Please try again.')
+      return
+    }
+    setNotifications(rows => rows.map(row => row.id === notification.id ? { ...row, is_read: true } : row))
   }
 
   async function inviteTeacher(event: FormEvent<HTMLFormElement>) {
@@ -941,6 +975,19 @@ export default function App() {
               </form>}
             </div>
             {profileNotice && <p className="profile-notice" role="status">{profileNotice}</p>}
+          </section>
+          <section className="notifications-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
+            <div className="dashboard-section-heading">
+              <div><div className="section-kicker">STAY CONNECTED</div><h2><Bell size={21} /> Notifications</h2><p>Important updates from your academy.</p></div>
+              <span className="notification-count">{notifications.filter(item => !item.is_read).length} unread</span>
+            </div>
+            {notificationsLoading ? <p>Loading notifications…</p> : notificationsNotice ? <p role="status">{notificationsNotice}</p> : notifications.length ? <div className="notification-list">
+              {notifications.map((item: any) => <article className={item.is_read ? 'notification-item notification-read' : 'notification-item notification-unread'} key={item.id}>
+                <div className="notification-item-icon"><Bell size={17} /></div>
+                <div className="notification-item-content"><div className="notification-item-heading"><strong>{item.title}</strong><small>{item.created_at ? new Date(item.created_at).toLocaleString() : ''}</small></div><p>{item.message}</p>{!item.is_read && <button type="button" className="notification-read-button" onClick={() => markNotificationRead(item)}>Mark as read</button>}</div>
+                {!item.is_read && <span className="notification-unread-dot" aria-label="Unread" />}
+              </article>)}
+            </div> : <div className="notifications-empty"><Bell size={22} /><p>You’re all caught up. New academy updates will appear here.</p></div>}
           </section>
           <section className="available-courses-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
             <div className="dashboard-section-heading"><div><div className="section-kicker">CONTINUE YOUR JOURNEY</div><h2>Available Courses</h2><p>Choose a course and send an enrollment request.</p></div></div>
