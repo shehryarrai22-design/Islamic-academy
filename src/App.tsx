@@ -887,7 +887,7 @@ export default function App() {
             <div className="profile-security">
               {!showPasswordForm ? <button type="button" className="profile-password-button" onClick={() => { setProfileNotice(''); setShowPasswordForm(true) }}>Change password</button> : <form className="profile-form profile-password-form" onSubmit={changeAccountPassword}>
                 <label>New password<input type="password" value={accountNewPassword} onChange={e => setAccountNewPassword(e.target.value)} minLength={6} autoComplete="new-password" placeholder="At least 6 characters" required /></label>
-                <label>Confirm new password<input type="password" value={accountConfirmPassword} onChange={e => setAccountConfirmPassword(e.target.value)} minLength={8} autoComplete="new-password" placeholder="Enter the new password again" required /></label>
+                <label>Confirm new password<input type="password" value={accountConfirmPassword} onChange={e => setAccountConfirmPassword(e.target.value)} minLength={6} autoComplete="new-password" placeholder="Enter the new password again" required /></label>
                 <div className="profile-actions"><button className="profile-save-button" type="submit" disabled={passwordBusy}><Save size={15} /> {passwordBusy ? 'Updating…' : 'Update password'}</button><button className="profile-cancel-button" type="button" onClick={() => { setShowPasswordForm(false); setAccountNewPassword(''); setAccountConfirmPassword(''); setProfileNotice('') }}>Cancel</button></div>
               </form>}
             </div>
