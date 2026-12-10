@@ -116,6 +116,18 @@ export default function App() {
   const [editingAnnouncementId, setEditingAnnouncementId] = useState<string | null>(null)
   const [announcementBusy, setAnnouncementBusy] = useState(false)
 
+  const [adminClassSessions, setAdminClassSessions] = useState<any[]>([])
+  const [classSessionsAdminLoading, setClassSessionsAdminLoading] = useState(false)
+  const [classSessionsAdminNotice, setClassSessionsAdminNotice] = useState('')
+  const [classTitle, setClassTitle] = useState('')
+  const [classDescription, setClassDescription] = useState('')
+  const [classCourseId, setClassCourseId] = useState('')
+  const [classScheduledAt, setClassScheduledAt] = useState('')
+  const [classMeetingUrl, setClassMeetingUrl] = useState('')
+  const [classPublished, setClassPublished] = useState(true)
+  const [editingClassId, setEditingClassId] = useState<string | null>(null)
+  const [classBusy, setClassBusy] = useState(false)
+
   useEffect(() => {
     if (!supabase) {
       setPublicCoursesLoading(false)
@@ -328,6 +340,24 @@ export default function App() {
     return () => { active = false }
   }, [currentUser?.id])
 
+
+  useEffect(() => {
+    if (!supabase || !['admin', 'super_admin'].includes(userRole) || activeAdminPage !== 'classes') return
+    let active = true
+    setClassSessionsAdminLoading(true)
+    setClassSessionsAdminNotice('')
+    supabase.from('class_sessions')
+      .select('id, course_id, title, description, scheduled_at, meeting_url, is_published, courses(title)')
+      .order('scheduled_at', { ascending: true })
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setClassSessionsAdminNotice(error.message)
+        else setAdminClassSessions(data || [])
+        setClassSessionsAdminLoading(false)
+      })
+    return () => { active = false }
+  }, [userRole, activeAdminPage])
+
   useEffect(() => {
     if (!supabase || !currentUser) {
       setAnnouncements([])
@@ -395,6 +425,93 @@ export default function App() {
     loadLessons()
     return () => { active = false }
   }, [currentUser?.id, selectedCourse?.id])
+
+
+  function startEditClass(item: any) {
+    setEditingClassId(item.id)
+    setClassTitle(item.title || '')
+    setClassDescription(item.description || '')
+    setClassCourseId(item.course_id || '')
+    setClassScheduledAt(item.scheduled_at ? new Date(item.scheduled_at).toISOString().slice(0, 16) : '')
+    setClassMeetingUrl(item.meeting_url || '')
+    setClassPublished(Boolean(item.is_published))
+    setClassSessionsAdminNotice('Editing: ' + item.title)
+  }
+
+  function resetClassForm() {
+    setEditingClassId(null)
+    setClassTitle('')
+    setClassDescription('')
+    setClassCourseId('')
+    setClassScheduledAt('')
+    setClassMeetingUrl('')
+    setClassPublished(true)
+  }
+
+  async function saveClassSession(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !['admin', 'super_admin'].includes(userRole)) return
+    setClassBusy(true)
+    setClassSessionsAdminNotice('')
+    try {
+      const values = {
+        title: classTitle.trim(),
+        description: classDescription.trim() || null,
+        course_id: classCourseId || null,
+        scheduled_at: new Date(classScheduledAt).toISOString(),
+        meeting_url: classMeetingUrl.trim() || null,
+        is_published: classPublished,
+      }
+      const result = editingClassId
+        ? await supabase.from('class_sessions').update(values).eq('id', editingClassId)
+        : await supabase.from('class_sessions').insert(values)
+      if (result.error) throw result.error
+      const { data, error } = await supabase.from('class_sessions')
+        .select('id, course_id, title, description, scheduled_at, meeting_url, is_published, courses(title)')
+        .order('scheduled_at', { ascending: true })
+      if (error) throw error
+      setAdminClassSessions(data || [])
+      setClassSessionsAdminNotice(editingClassId ? 'Class updated successfully.' : 'Class scheduled successfully.')
+      resetClassForm()
+    } catch (error) {
+      setClassSessionsAdminNotice(error instanceof Error ? error.message : 'Could not save this class.')
+    } finally {
+      setClassBusy(false)
+    }
+  }
+
+  async function toggleClassPublished(item: any) {
+    if (!supabase) return
+    setClassBusy(true)
+    setClassSessionsAdminNotice('')
+    try {
+      const { error } = await supabase.from('class_sessions').update({ is_published: !item.is_published }).eq('id', item.id)
+      if (error) throw error
+      setAdminClassSessions(rows => rows.map(row => row.id === item.id ? { ...row, is_published: !item.is_published } : row))
+      setClassSessionsAdminNotice(item.is_published ? 'Class hidden from students.' : 'Class published for students.')
+    } catch (error) {
+      setClassSessionsAdminNotice(error instanceof Error ? error.message : 'Could not update class status.')
+    } finally {
+      setClassBusy(false)
+    }
+  }
+
+  async function deleteClassSession(item: any) {
+    if (!supabase || !window.confirm('Delete "' + item.title + '"? Attendance records for this class will also be deleted.')) return
+    setClassBusy(true)
+    setClassSessionsAdminNotice('')
+    try {
+      const { error } = await supabase.from('class_sessions').delete().eq('id', item.id)
+      if (error) throw error
+      setAdminClassSessions(rows => rows.filter(row => row.id !== item.id))
+      if (editingClassId === item.id) resetClassForm()
+      setClassSessionsAdminNotice('Class deleted.')
+    } catch (error) {
+      setClassSessionsAdminNotice(error instanceof Error ? error.message : 'Could not delete this class.')
+    } finally {
+      setClassBusy(false)
+    }
+  }
 
   async function requestEnrollment(course: any) {
     if (!supabase || !currentUser) return
@@ -964,13 +1081,14 @@ export default function App() {
                 ['students', 'Manage Students', 'View and manage student accounts.', <Users size={23} />],
                 ['teachers', 'Manage Teachers', 'Manage academy teacher accounts.', <GraduationCap size={23} />],
                 ['enrollments', 'Manage Enrollments', 'Review student course registrations.', <ShieldCheck size={23} />],
+                ['classes', 'Manage Classes', 'Schedule online classes and manage meeting details.', <CalendarDays size={23} />],
                 ['announcements', 'Manage Announcements', 'Publish important updates for all students.', <Bell size={23} />],
                 ['settings', 'Academy Settings', 'Configure academy information and preferences.', <Sparkles size={23} />],
                 ['dashboard', 'Dashboard Statistics', 'Return to your academy overview.', <CalendarDays size={23} />],
               ].map(([page, label, description, icon]) => <button type="button" className="admin-control-card" key={String(page)} onClick={() => setActiveAdminPage(String(page))}><span className="admin-control-card-icon">{icon}</span><strong>{label}</strong><small>{description}</small><span className="admin-card-arrow">Open section →</span></button>)}
             </div>
           </section>}
-          {activeAdminPage !== 'admin-home' && activeAdminPage !== 'dashboard' && ['admin', 'super_admin'].includes(userRole) && <div className="admin-subpage-heading"><div className="section-kicker">ADMIN WORKSPACE</div><h1>{({ courses: 'Manage Courses', lessons: 'Manage Lessons', students: 'Manage Students', teachers: 'Manage Teachers', enrollments: 'Manage Enrollments', settings: 'Academy Settings', announcements: 'Manage Announcements' } as Record<string, string>)[activeAdminPage]}</h1><p>Work on this section independently. Use Back to Admin Control to return to all options.</p></div>}
+          {activeAdminPage !== 'admin-home' && activeAdminPage !== 'dashboard' && ['admin', 'super_admin'].includes(userRole) && <div className="admin-subpage-heading"><div className="section-kicker">ADMIN WORKSPACE</div><h1>{({ courses: 'Manage Courses', lessons: 'Manage Lessons', students: 'Manage Students', teachers: 'Manage Teachers', enrollments: 'Manage Enrollments', settings: 'Academy Settings', announcements: 'Manage Announcements', classes: 'Manage Classes' } as Record<string, string>)[activeAdminPage]}</h1><p>Work on this section independently. Use Back to Admin Control to return to all options.</p></div>}
           {['admin', 'super_admin'].includes(userRole) && <section className="admin-dashboard" style={{ display: activeAdminPage === "dashboard" ? "block" : "none" }}>
             <div className="admin-dashboard-heading">
               <div><div className="section-kicker">AT A GLANCE</div><h2>Academy Dashboard</h2><p>Live overview of your academy records.</p></div>
@@ -1079,6 +1197,39 @@ export default function App() {
               </table></div>
             })()}
           </section>}
+
+          {activeAdminPage === 'classes' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel announcement-management">
+            <div className="section-kicker">LIVE LEARNING</div>
+            <h2>Manage Class Schedule</h2>
+            <p className="admin-intro">Create online class sessions, add meeting links, and control which classes students can see.</p>
+            <form className="admin-lesson-form" onSubmit={saveClassSession}>
+              <label>Class title<input value={classTitle} onChange={e => setClassTitle(e.target.value)} required maxLength={160} placeholder="e.g. Seerah Study Circle" /></label>
+              <div className="admin-form-grid">
+                <label>Course (optional)<select value={classCourseId} onChange={e => setClassCourseId(e.target.value)}><option value="">General academy class</option>{adminCourses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+                <label>Date and time<input type="datetime-local" value={classScheduledAt} onChange={e => setClassScheduledAt(e.target.value)} required /></label>
+              </div>
+              <label>Class description<textarea value={classDescription} onChange={e => setClassDescription(e.target.value)} rows={3} maxLength={1500} placeholder="Add class details for students..." /></label>
+              <label>Meeting link (optional)<input type="url" value={classMeetingUrl} onChange={e => setClassMeetingUrl(e.target.value)} placeholder="https://..." /></label>
+              <label className="admin-publish-toggle"><input type="checkbox" checked={classPublished} onChange={e => setClassPublished(e.target.checked)} /> Publish this class for students</label>
+              <button className="admin-submit-button" type="submit" disabled={classBusy}>{classBusy ? 'Saving…' : editingClassId ? 'Save class changes' : 'Schedule class'}</button>
+              {editingClassId && <button className="admin-cancel-edit" type="button" onClick={() => { resetClassForm(); setClassSessionsAdminNotice('Editing cancelled.') }}>Cancel editing</button>}
+            </form>
+            {classSessionsAdminNotice && <p className="admin-notice" role="status">{classSessionsAdminNotice}</p>}
+            <div className="admin-existing-lessons">
+              <h3>All scheduled classes ({adminClassSessions.length})</h3>
+              {classSessionsAdminLoading ? <p className="admin-empty-lessons">Loading classes…</p> : adminClassSessions.length ? adminClassSessions.map((item: any) => <article className="admin-existing-lesson" key={item.id}>
+                <div className="admin-existing-info">
+                  <strong>{item.title}</strong>
+                  <span className={item.is_published ? 'lesson-status published' : 'lesson-status unpublished'}>{item.is_published ? 'Published' : 'Hidden'}</span>
+                  <small>{item.courses?.title || 'General academy class'} · {item.scheduled_at ? new Date(item.scheduled_at).toLocaleString() : ''}</small>
+                  {item.description && <p>{item.description}</p>}
+                  {item.meeting_url && <a href={item.meeting_url} target="_blank" rel="noreferrer">Open meeting link</a>}
+                </div>
+                <div className="admin-existing-actions"><button type="button" onClick={() => startEditClass(item)} disabled={classBusy}>Edit</button><button type="button" onClick={() => toggleClassPublished(item)} disabled={classBusy}>{item.is_published ? 'Hide' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteClassSession(item)} disabled={classBusy}>Delete</button></div>
+              </article>) : <p className="admin-empty-lessons">No classes scheduled yet. Use the form above to create your first class.</p>}
+            </div>
+          </section>}
+
           {activeAdminPage === 'announcements' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel announcement-management">
             <div className="section-kicker">COMMUNICATION CENTRE</div>
             <h2>Manage Announcements</h2>
