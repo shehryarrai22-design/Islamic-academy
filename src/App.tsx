@@ -134,6 +134,20 @@ export default function App() {
   const [attendanceRosterLoading, setAttendanceRosterLoading] = useState(false)
   const [attendanceRosterNotice, setAttendanceRosterNotice] = useState('')
   const [attendanceSavingStudentId, setAttendanceSavingStudentId] = useState<string | null>(null)
+  const [recordings, setRecordings] = useState<any[]>([])
+  const [recordingsLoading, setRecordingsLoading] = useState(false)
+  const [recordingsNotice, setRecordingsNotice] = useState('')
+  const [recordingTitle, setRecordingTitle] = useState('')
+  const [recordingDescription, setRecordingDescription] = useState('')
+  const [recordingSource, setRecordingSource] = useState<'upload' | 'youtube'>('upload')
+  const [recordingVideoUrl, setRecordingVideoUrl] = useState('')
+  const [recordingPdfUrl, setRecordingPdfUrl] = useState('')
+  const [recordingCategory, setRecordingCategory] = useState('')
+  const [recordingCourseId, setRecordingCourseId] = useState('')
+  const [recordingPublished, setRecordingPublished] = useState(true)
+  const [recordingFile, setRecordingFile] = useState<File | null>(null)
+  const [editingRecordingId, setEditingRecordingId] = useState<string | null>(null)
+  const [recordingBusy, setRecordingBusy] = useState(false)
 
   useEffect(() => {
     if (!supabase) {
@@ -1124,6 +1138,125 @@ export default function App() {
     }
   }
 
+  useEffect(() => {
+    if (!supabase || !['admin', 'super_admin'].includes(userRole) || activeAdminPage !== 'recordings') return
+    let active = true
+    setRecordingsLoading(true)
+    setRecordingsNotice('')
+    supabase.from('recorded_classes').select('*, courses(title)').order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setRecordingsNotice(error.message)
+        else setRecordings(data || [])
+        setRecordingsLoading(false)
+      })
+    return () => { active = false }
+  }, [userRole, activeAdminPage])
+
+  function resetRecordingForm() {
+    setEditingRecordingId(null)
+    setRecordingTitle('')
+    setRecordingDescription('')
+    setRecordingSource('upload')
+    setRecordingVideoUrl('')
+    setRecordingPdfUrl('')
+    setRecordingCategory('')
+    setRecordingCourseId('')
+    setRecordingPublished(true)
+    setRecordingFile(null)
+  }
+
+  function startEditRecording(item: any) {
+    setEditingRecordingId(item.id)
+    setRecordingTitle(item.title || '')
+    setRecordingDescription(item.description || '')
+    setRecordingSource(item.source_type || 'upload')
+    setRecordingVideoUrl(item.video_url || '')
+    setRecordingPdfUrl(item.pdf_url || '')
+    setRecordingCategory(item.category || '')
+    setRecordingCourseId(item.course_id || '')
+    setRecordingPublished(Boolean(item.is_published))
+    setRecordingFile(null)
+    setRecordingsNotice('Editing: ' + item.title)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function saveRecording(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !['admin', 'super_admin'].includes(userRole)) return
+    setRecordingBusy(true)
+    setRecordingsNotice('')
+    let uploadedPath: string | null = null
+    try {
+      let storagePath: string | null = null
+      if (recordingSource === 'upload') {
+        if (!editingRecordingId && !recordingFile) throw new Error('Please choose a video file to upload.')
+        if (recordingFile) {
+          if (!recordingFile.type.startsWith('video/')) throw new Error('Please select a valid video file.')
+          const safeName = recordingFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')
+          storagePath = currentUser.id + '/' + crypto.randomUUID() + '-' + safeName
+          const upload = await supabase.storage.from('recorded-class-videos').upload(storagePath, recordingFile, { contentType: recordingFile.type, upsert: false })
+          if (upload.error) throw upload.error
+          uploadedPath = storagePath
+        } else {
+          storagePath = recordings.find(item => item.id === editingRecordingId)?.storage_path || null
+        }
+      }
+      if (recordingSource === 'youtube' && !recordingVideoUrl.trim()) throw new Error('Please enter a YouTube video URL.')
+      const values: any = {
+        title: recordingTitle.trim(),
+        description: recordingDescription.trim() || null,
+        source_type: recordingSource,
+        video_url: recordingSource === 'youtube' ? recordingVideoUrl.trim() : null,
+        storage_path: recordingSource === 'upload' ? storagePath : null,
+        pdf_url: recordingPdfUrl.trim() || null,
+        category: recordingCategory.trim() || null,
+        course_id: recordingCourseId || null,
+        is_published: recordingPublished,
+        created_by: currentUser.id,
+      }
+      const result = editingRecordingId
+        ? await supabase.from('recorded_classes').update(values).eq('id', editingRecordingId)
+        : await supabase.from('recorded_classes').insert(values)
+      if (result.error) throw result.error
+      const refreshed = await supabase.from('recorded_classes').select('*, courses(title)').order('created_at', { ascending: false })
+      if (refreshed.error) throw refreshed.error
+      setRecordings(refreshed.data || [])
+      setRecordingsNotice(editingRecordingId ? 'Recorded class updated successfully.' : 'Recorded class added successfully.')
+      resetRecordingForm()
+    } catch (error) {
+      if (uploadedPath) await supabase.storage.from('recorded-class-videos').remove([uploadedPath])
+      setRecordingsNotice(error instanceof Error ? error.message : 'Could not save this recorded class.')
+    } finally {
+      setRecordingBusy(false)
+    }
+  }
+
+  async function toggleRecordingPublished(item: any) {
+    if (!supabase) return
+    setRecordingBusy(true)
+    const { error } = await supabase.from('recorded_classes').update({ is_published: !item.is_published }).eq('id', item.id)
+    if (error) setRecordingsNotice(error.message)
+    else {
+      setRecordings(current => current.map(row => row.id === item.id ? { ...row, is_published: !item.is_published } : row))
+      setRecordingsNotice(item.is_published ? 'Recording hidden from students.' : 'Recording published for students.')
+    }
+    setRecordingBusy(false)
+  }
+
+  async function deleteRecording(item: any) {
+    if (!supabase || !window.confirm('Delete this recorded class permanently?')) return
+    setRecordingBusy(true)
+    const { error } = await supabase.from('recorded_classes').delete().eq('id', item.id)
+    if (error) setRecordingsNotice(error.message)
+    else {
+      if (item.storage_path) await supabase.storage.from('recorded-class-videos').remove([item.storage_path])
+      setRecordings(current => current.filter(row => row.id !== item.id))
+      setRecordingsNotice('Recorded class deleted.')
+    }
+    setRecordingBusy(false)
+  }
+
   if (currentUser) {
     const studentName = currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0] || 'Student'
     return (
@@ -1151,6 +1284,7 @@ export default function App() {
                 ['teachers', 'Manage Teachers', 'Manage academy teacher accounts.', <GraduationCap size={23} />],
                 ['enrollments', 'Manage Enrollments', 'Review student course registrations.', <ShieldCheck size={23} />],
                 ['classes', 'Manage Classes', 'Schedule online classes and manage meeting details.', <CalendarDays size={23} />],
+                ['recordings', 'Recorded Classes', 'Upload videos and share recorded lessons with students.', <PlayCircle size={23} />],
                 ['announcements', 'Manage Announcements', 'Publish important updates for all students.', <Bell size={23} />],
                 ['settings', 'Academy Settings', 'Configure academy information and preferences.', <Sparkles size={23} />],
                 ['dashboard', 'Dashboard Statistics', 'Return to your academy overview.', <CalendarDays size={23} />],
@@ -1316,6 +1450,36 @@ export default function App() {
                   return <tr key={student.id}><td>{String(index + 1).padStart(2, '0')}</td><td><strong>{student.full_name || 'Name not provided'}</strong></td><td>{student.email || '—'}</td><td><span className={'enrollment-status enrollment-status-' + String(record?.status || 'pending')}>{record?.status ? record.status.toUpperCase() : 'NOT MARKED'}</span></td><td><div className="enrollment-actions"><button type="button" onClick={() => markStudentAttendance(student, 'present')} disabled={Boolean(attendanceSavingStudentId)}>{saving ? 'Saving…' : 'Present'}</button><button type="button" onClick={() => markStudentAttendance(student, 'absent')} disabled={Boolean(attendanceSavingStudentId)}>{saving ? 'Saving…' : 'Absent'}</button></div></td></tr>
                 })}</tbody>
               </table></div> : <p className="admin-empty-lessons">No registered students were found.</p>}
+            </div>
+          </section>}
+
+          {activeAdminPage === 'recordings' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel announcement-management">
+            <div className="section-kicker">ON-DEMAND LEARNING</div>
+            <h2>Manage Recorded Classes</h2>
+            <p className="admin-intro">Add uploaded video files or YouTube recordings, attach PDF notes, and choose which students can view them.</p>
+            <form className="admin-lesson-form" onSubmit={saveRecording}>
+              <label>Recording title<input value={recordingTitle} onChange={e => setRecordingTitle(e.target.value)} required maxLength={160} placeholder="e.g. Introduction to Seerah" /></label>
+              <label>Description<textarea value={recordingDescription} onChange={e => setRecordingDescription(e.target.value)} rows={3} maxLength={2000} placeholder="What will students learn in this recording?" /></label>
+              <div className="admin-form-grid">
+                <label>Video type<select value={recordingSource} onChange={e => { setRecordingSource(e.target.value as 'upload' | 'youtube'); setRecordingFile(null) }}><option value="upload">Upload video file</option><option value="youtube">YouTube link</option></select></label>
+                <label>Course (optional)<select value={recordingCourseId} onChange={e => setRecordingCourseId(e.target.value)}><option value="">General academy recording</option>{adminCourses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+              </div>
+              {recordingSource === 'upload' ? <label>Video file<input type="file" accept="video/*" onChange={e => setRecordingFile(e.target.files?.[0] || null)} required={!editingRecordingId} />{editingRecordingId && <small>Choose a new file only if you want to replace the current video.</small>}</label> : <label>YouTube URL<input type="url" value={recordingVideoUrl} onChange={e => setRecordingVideoUrl(e.target.value)} required placeholder="https://www.youtube.com/watch?v=..." /></label>}
+              <div className="admin-form-grid">
+                <label>Category<input value={recordingCategory} onChange={e => setRecordingCategory(e.target.value)} placeholder="e.g. Seerah, Qur’an, Hadith" /></label>
+                <label>PDF notes URL (optional)<input type="url" value={recordingPdfUrl} onChange={e => setRecordingPdfUrl(e.target.value)} placeholder="https://.../notes.pdf" /></label>
+              </div>
+              <label className="admin-publish-toggle"><input type="checkbox" checked={recordingPublished} onChange={e => setRecordingPublished(e.target.checked)} /> Publish this recording for students</label>
+              <button className="admin-submit-button" type="submit" disabled={recordingBusy}>{recordingBusy ? 'Saving…' : editingRecordingId ? 'Save recording changes' : 'Add recorded class'}</button>
+              {editingRecordingId && <button className="admin-cancel-edit" type="button" onClick={resetRecordingForm}>Cancel editing</button>}
+            </form>
+            {recordingsNotice && <p className="admin-notice" role="status">{recordingsNotice}</p>}
+            <div className="admin-existing-lessons">
+              <h3>Recorded classes ({recordings.length})</h3>
+              {recordingsLoading ? <p className="admin-empty-lessons">Loading recordings…</p> : recordings.length ? recordings.map((item: any) => <article className="admin-existing-lesson" key={item.id}>
+                <div className="admin-existing-info"><strong>{item.title}</strong><span className={item.is_published ? 'lesson-status published' : 'lesson-status unpublished'}>{item.is_published ? 'Published' : 'Hidden'}</span><small>{item.courses?.title || 'General academy recording'} · {item.category || 'Uncategorised'} · {item.source_type === 'youtube' ? 'YouTube' : 'Uploaded video'}</small>{item.description && <p>{item.description}</p>}{item.pdf_url && <a href={item.pdf_url} target="_blank" rel="noreferrer">Open PDF notes</a>}</div>
+                <div className="admin-existing-actions"><button type="button" onClick={() => startEditRecording(item)} disabled={recordingBusy}>Edit</button><button type="button" onClick={() => toggleRecordingPublished(item)} disabled={recordingBusy}>{item.is_published ? 'Hide' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteRecording(item)} disabled={recordingBusy}>Delete</button></div>
+              </article>) : <p className="admin-empty-lessons">No recorded classes yet. Add your first recording using the form above.</p>}
             </div>
           </section>}
 
