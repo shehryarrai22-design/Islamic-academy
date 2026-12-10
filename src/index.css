@@ -99,3 +99,13 @@
 .enrollment-actions button.enrollment-remove{border-color:#dedbd2;color:#7c7770}
 .enrollment-actions button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:560px){.enrollment-management{padding:18px}.enrollment-actions{min-width:190px}}
+
+
+/* Student enrollment status clarity */
+.enrollment-status-label{display:inline-block;padding:5px 8px;border-radius:2px;font-size:9px!important;font-weight:700;letter-spacing:.08em}
+.status-pending{background:#f5efdf!important;color:#96783c!important}
+.status-active,.status-approved,.status-completed{background:#e8f1e9!important;color:#477052!important}
+.status-rejected,.status-cancelled{background:#f8e9e6!important;color:#a24f43!important}
+.my-course-item:disabled{cursor:default;opacity:1;transform:none;background:#fbfaf6}
+.my-course-item:disabled .course-open-label{color:#8b918c}
+.course-access-message{margin:14px 0;padding:12px 14px;background:#f8f6ee;border-left:2px solid #b69a5c;color:#6d756f;font-size:11px;line-height:1.7}
