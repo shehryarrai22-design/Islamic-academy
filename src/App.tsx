@@ -289,6 +289,7 @@ export default function App() {
       setAttendanceRecords([])
       return
     }
+    const client = supabase
     let active = true
     setClassSessionsLoading(true)
     setAttendanceLoading(true)
@@ -296,13 +297,13 @@ export default function App() {
     setAttendanceNotice('')
     async function loadStudentClassInfo() {
       const [sessionsResult, attendanceResult] = await Promise.all([
-        supabase.from('class_sessions')
+        client.from('class_sessions')
           .select('id, title, description, scheduled_at, meeting_url, courses(title)')
           .eq('is_published', true)
           .gte('scheduled_at', new Date().toISOString())
           .order('scheduled_at', { ascending: true })
           .limit(20),
-        supabase.from('attendance')
+        client.from('attendance')
           .select('id, status, marked_at, class_sessions(title, scheduled_at)')
           .eq('student_id', currentUser.id)
           .order('marked_at', { ascending: false })
