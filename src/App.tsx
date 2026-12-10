@@ -127,6 +127,12 @@ export default function App() {
   const [classPublished, setClassPublished] = useState(true)
   const [editingClassId, setEditingClassId] = useState<string | null>(null)
   const [classBusy, setClassBusy] = useState(false)
+  const [selectedAttendanceSessionId, setSelectedAttendanceSessionId] = useState('')
+  const [attendanceStudents, setAttendanceStudents] = useState<any[]>([])
+  const [attendanceRoster, setAttendanceRoster] = useState<Record<string, any>>({})
+  const [attendanceRosterLoading, setAttendanceRosterLoading] = useState(false)
+  const [attendanceRosterNotice, setAttendanceRosterNotice] = useState('')
+  const [attendanceSavingStudentId, setAttendanceSavingStudentId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!supabase) {
@@ -352,11 +358,47 @@ export default function App() {
       .then(({ data, error }) => {
         if (!active) return
         if (error) setClassSessionsAdminNotice(error.message)
-        else setAdminClassSessions(data || [])
+        else {
+          setAdminClassSessions(data || [])
+          setSelectedAttendanceSessionId(current => current || data?.[0]?.id || '')
+        }
         setClassSessionsAdminLoading(false)
       })
     return () => { active = false }
   }, [userRole, activeAdminPage])
+
+  useEffect(() => {
+    if (!supabase || !['admin', 'super_admin'].includes(userRole) || activeAdminPage !== 'classes') return
+    let active = true
+    setAttendanceRosterLoading(true)
+    setAttendanceRosterNotice('')
+    supabase.rpc('get_academy_students').then(({ data, error }) => {
+      if (!active) return
+      if (error) setAttendanceRosterNotice('Could not load the student list: ' + error.message)
+      else setAttendanceStudents(data || [])
+      setAttendanceRosterLoading(false)
+    })
+    return () => { active = false }
+  }, [userRole, activeAdminPage])
+
+  useEffect(() => {
+    if (!supabase || !selectedAttendanceSessionId || activeAdminPage !== 'classes') {
+      setAttendanceRoster({})
+      return
+    }
+    let active = true
+    setAttendanceRosterLoading(true)
+    setAttendanceRosterNotice('')
+    supabase.from('attendance').select('id, student_id, status')
+      .eq('session_id', selectedAttendanceSessionId)
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setAttendanceRosterNotice('Could not load attendance: ' + error.message)
+        else setAttendanceRoster(Object.fromEntries((data || []).map((row: any) => [row.student_id, row])))
+        setAttendanceRosterLoading(false)
+      })
+    return () => { active = false }
+  }, [selectedAttendanceSessionId, activeAdminPage])
 
   useEffect(() => {
     if (!supabase || !currentUser) {
@@ -477,6 +519,32 @@ export default function App() {
       setClassSessionsAdminNotice(error instanceof Error ? error.message : 'Could not save this class.')
     } finally {
       setClassBusy(false)
+    }
+  }
+
+  async function markStudentAttendance(student: any, status: 'present' | 'absent') {
+    if (!supabase || !selectedAttendanceSessionId || !['admin', 'super_admin'].includes(userRole)) return
+    const studentId = student.id
+    if (!studentId) {
+      setAttendanceRosterNotice('This student record does not contain an account ID, so attendance cannot be saved.')
+      return
+    }
+    setAttendanceSavingStudentId(studentId)
+    setAttendanceRosterNotice('')
+    try {
+      const { data, error } = await supabase.from('attendance').upsert({
+        session_id: selectedAttendanceSessionId,
+        student_id: studentId,
+        status,
+        marked_at: new Date().toISOString(),
+      }, { onConflict: 'session_id,student_id' }).select('id, student_id, status').single()
+      if (error) throw error
+      setAttendanceRoster(rows => ({ ...rows, [studentId]: data }))
+      setAttendanceRosterNotice('Attendance saved for ' + (student.full_name || student.email || 'student') + '.')
+    } catch (error) {
+      setAttendanceRosterNotice(error instanceof Error ? error.message : 'Could not save attendance.')
+    } finally {
+      setAttendanceSavingStudentId(null)
     }
   }
 
@@ -1227,6 +1295,25 @@ export default function App() {
                 </div>
                 <div className="admin-existing-actions"><button type="button" onClick={() => startEditClass(item)} disabled={classBusy}>Edit</button><button type="button" onClick={() => toggleClassPublished(item)} disabled={classBusy}>{item.is_published ? 'Hide' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteClassSession(item)} disabled={classBusy}>Delete</button></div>
               </article>) : <p className="admin-empty-lessons">No classes scheduled yet. Use the form above to create your first class.</p>}
+            </div>
+            <div className="admin-existing-lessons attendance-management-panel">
+              <h3>Record Student Attendance</h3>
+              <p className="admin-intro">Choose a class, then mark each registered student present or absent. Students will only see their own records.</p>
+              <label>Choose class
+                <select value={selectedAttendanceSessionId} onChange={e => setSelectedAttendanceSessionId(e.target.value)}>
+                  <option value="">Select a scheduled class</option>
+                  {adminClassSessions.map((item: any) => <option key={item.id} value={item.id}>{item.title} · {item.scheduled_at ? new Date(item.scheduled_at).toLocaleString() : ''}</option>)}
+                </select>
+              </label>
+              {attendanceRosterNotice && <p className="admin-notice" role="status">{attendanceRosterNotice}</p>}
+              {!selectedAttendanceSessionId ? <p className="admin-empty-lessons">Create a class above or select a scheduled class to record attendance.</p> : attendanceRosterLoading ? <p className="admin-empty-lessons">Loading students and attendance…</p> : attendanceStudents.length ? <div className="students-table-wrap"><table className="students-table">
+                <thead><tr><th>#</th><th>Student</th><th>Email</th><th>Attendance</th><th>Mark</th></tr></thead>
+                <tbody>{attendanceStudents.map((student: any, index: number) => {
+                  const record = attendanceRoster[student.id]
+                  const saving = attendanceSavingStudentId === student.id
+                  return <tr key={student.id}><td>{String(index + 1).padStart(2, '0')}</td><td><strong>{student.full_name || 'Name not provided'}</strong></td><td>{student.email || '—'}</td><td><span className={'enrollment-status enrollment-status-' + String(record?.status || 'pending')}>{record?.status ? record.status.toUpperCase() : 'NOT MARKED'}</span></td><td><div className="enrollment-actions"><button type="button" onClick={() => markStudentAttendance(student, 'present')} disabled={Boolean(attendanceSavingStudentId)}>{saving ? 'Saving…' : 'Present'}</button><button type="button" onClick={() => markStudentAttendance(student, 'absent')} disabled={Boolean(attendanceSavingStudentId)}>{saving ? 'Saving…' : 'Absent'}</button></div></td></tr>
+                })}</tbody>
+              </table></div> : <p className="admin-empty-lessons">No registered students were found.</p>}
             </div>
           </section>}
 
