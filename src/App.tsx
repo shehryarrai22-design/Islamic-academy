@@ -1234,7 +1234,7 @@ export default function App() {
       resetRecordingForm()
     } catch (error) {
       if (uploadedPath) await supabase.storage.from('recorded-class-videos').remove([uploadedPath])
-      setRecordingsNotice(error instanceof Error ? error.message : 'Could not save this recorded class.')
+      setRecordingsNotice((error as any)?.message || (error as any)?.details || (error as any)?.hint || 'Could not save this recorded class.')
     } finally {
       setRecordingBusy(false)
     }
