@@ -124,6 +124,7 @@ export default function App() {
   const [classCourseId, setClassCourseId] = useState('')
   const [classScheduledAt, setClassScheduledAt] = useState('')
   const [classMeetingUrl, setClassMeetingUrl] = useState('')
+  const [activeJitsiClass, setActiveJitsiClass] = useState<{ title: string; room: string } | null>(null)
   const [classPublished, setClassPublished] = useState(true)
   const [editingClassId, setEditingClassId] = useState<string | null>(null)
   const [classBusy, setClassBusy] = useState(false)
@@ -1292,6 +1293,7 @@ export default function App() {
                   <small>{item.courses?.title || 'General academy class'} · {item.scheduled_at ? new Date(item.scheduled_at).toLocaleString() : ''}</small>
                   {item.description && <p>{item.description}</p>}
                   {item.meeting_url && <a href={item.meeting_url} target="_blank" rel="noreferrer">Open meeting link</a>}
+                  <button type="button" className="jitsi-launch-button" onClick={() => setActiveJitsiClass({ title: item.title, room: 'IslamicAcademy-' + item.id.replace(/-/g, '') })}>Open Jitsi classroom</button>
                 </div>
                 <div className="admin-existing-actions"><button type="button" onClick={() => startEditClass(item)} disabled={classBusy}>Edit</button><button type="button" onClick={() => toggleClassPublished(item)} disabled={classBusy}>{item.is_published ? 'Hide' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteClassSession(item)} disabled={classBusy}>Delete</button></div>
               </article>) : <p className="admin-empty-lessons">No classes scheduled yet. Use the form above to create your first class.</p>}
@@ -1452,6 +1454,7 @@ export default function App() {
                 <small>{session.courses?.title || 'Academy class'}</small>
                 <p>{new Date(session.scheduled_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
                 {session.description && <p>{session.description}</p>}
+                <button type="button" className="jitsi-launch-button" onClick={() => setActiveJitsiClass({ title: session.title, room: 'IslamicAcademy-' + session.id.replace(/-/g, '') })}>Join live class</button>
                 
               </div>)}</div> : <p>No upcoming classes have been scheduled yet. Your published class timings will appear here.</p>}
               <small>SCHEDULE</small></article>
@@ -1464,6 +1467,7 @@ export default function App() {
               <small>RECORD</small></article>
             <article className="dashboard-card"><span><GraduationCap size={21} /></span><h3>Learning Progress</h3><p>Follow your lesson completion and progress through each course.</p><small>PROGRESS</small></article>
           </div>}
+          {activeJitsiClass && <div className="jitsi-modal-backdrop" role="dialog" aria-modal="true" aria-label={activeJitsiClass.title + ' live classroom'}><section className="jitsi-modal"><header className="jitsi-modal-header"><div><span className="section-kicker">LIVE CLASSROOM</span><h2>{activeJitsiClass.title}</h2></div><button type="button" className="jitsi-close-button" onClick={() => setActiveJitsiClass(null)} aria-label="Close classroom"><X size={20} /></button></header><iframe title={activeJitsiClass.title + ' Jitsi classroom'} src={'https://meet.jit.si/' + encodeURIComponent(activeJitsiClass.room)} allow="camera; microphone; fullscreen; display-capture; autoplay" referrerPolicy="no-referrer" allowFullScreen /><p className="jitsi-test-note">This is a public Jitsi test room. Anyone who knows the room name may be able to join. Do not share sensitive information.</p></section></div>}
           <div className="dashboard-note" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'flex' }}><MoonStar size={19} /><p><strong>You're all set.</strong> Your account is active. Course content and class details will appear here as soon as the academy team sets up your enrolment.</p></div>
         </main>
         <footer className="dashboard-footer">© {new Date().getFullYear()} Islamic Academy · Knowledge • Faith • Growth</footer>
