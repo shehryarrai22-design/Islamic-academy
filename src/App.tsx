@@ -1296,7 +1296,7 @@ export default function App() {
                   {item.description && <p>{item.description}</p>}
                   {item.meeting_url && <a href={item.meeting_url} target="_blank" rel="noreferrer">Open meeting link</a>}
                 </div>
-                <div className="admin-existing-actions"><button type="button" onClick={() => startEditClass(item)} disabled={classBusy}>Edit</button><button type="button" onClick={() => toggleClassPublished(item)} disabled={classBusy}>{item.is_published ? 'Hide' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteClassSession(item)} disabled={classBusy}>Delete</button></div>
+                <div className="admin-existing-actions"><button type="button" onClick={() => setSelectedLiveClass(item)}>Open live classroom</button><button type="button" onClick={() => startEditClass(item)} disabled={classBusy}>Edit</button><button type="button" onClick={() => toggleClassPublished(item)} disabled={classBusy}>{item.is_published ? 'Hide' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteClassSession(item)} disabled={classBusy}>Delete</button></div>
               </article>) : <p className="admin-empty-lessons">No classes scheduled yet. Use the form above to create your first class.</p>}
             </div>
             <div className="admin-existing-lessons attendance-management-panel">
