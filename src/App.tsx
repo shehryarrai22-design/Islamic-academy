@@ -39,6 +39,10 @@ export default function App() {
   const [profileEditing, setProfileEditing] = useState(false)
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileNotice, setProfileNotice] = useState('')
+  const [showPasswordForm, setShowPasswordForm] = useState(false)
+  const [accountNewPassword, setAccountNewPassword] = useState('')
+  const [accountConfirmPassword, setAccountConfirmPassword] = useState('')
+  const [passwordBusy, setPasswordBusy] = useState(false)
   const [myCourses, setMyCourses] = useState<any[]>([])
   const [coursesLoading, setCoursesLoading] = useState(true)
   const [coursesNotice, setCoursesNotice] = useState('')
@@ -384,6 +388,33 @@ export default function App() {
       setTeachersNotice(error instanceof Error ? error.message : 'Could not invite this teacher. Please try again.')
     } finally {
       setTeacherInviteBusy(false)
+    }
+  }
+
+  async function changeAccountPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !currentUser) return
+    if (accountNewPassword.length < 8) {
+      setProfileNotice('Use at least 8 characters for your new password.')
+      return
+    }
+    if (accountNewPassword !== accountConfirmPassword) {
+      setProfileNotice('The new passwords do not match.')
+      return
+    }
+    setPasswordBusy(true)
+    setProfileNotice('')
+    try {
+      const { error } = await supabase.auth.updateUser({ password: accountNewPassword })
+      if (error) throw error
+      setAccountNewPassword('')
+      setAccountConfirmPassword('')
+      setShowPasswordForm(false)
+      setProfileNotice('Your password has been changed successfully.')
+    } catch (error) {
+      setProfileNotice(error instanceof Error ? error.message : 'Could not change your password. Please try again.')
+    } finally {
+      setPasswordBusy(false)
     }
   }
 
@@ -853,6 +884,13 @@ export default function App() {
               <label>Phone number<input type="tel" value={profilePhone} onChange={e => setProfilePhone(e.target.value)} placeholder="Optional" maxLength={30} /></label>
               <div className="profile-actions"><button className="profile-save-button" type="submit" disabled={profileBusy}><Save size={15} /> {profileBusy ? 'Saving…' : 'Save changes'}</button><button className="profile-cancel-button" type="button" onClick={() => { setProfileEditing(false); setProfileNotice('') }}>Cancel</button></div>
             </form> : <div className="profile-details"><div><small>FULL NAME</small><strong>{profileName || studentName}</strong></div><div><small>PHONE NUMBER</small><strong>{profilePhone || 'Not added'}</strong></div><span className="student-status"><span /> Student account</span></div>}
+            <div className="profile-security">
+              {!showPasswordForm ? <button type="button" className="profile-password-button" onClick={() => { setProfileNotice(''); setShowPasswordForm(true) }}>Change password</button> : <form className="profile-form profile-password-form" onSubmit={changeAccountPassword}>
+                <label>New password<input type="password" value={accountNewPassword} onChange={e => setAccountNewPassword(e.target.value)} minLength={8} autoComplete="new-password" placeholder="At least 8 characters" required /></label>
+                <label>Confirm new password<input type="password" value={accountConfirmPassword} onChange={e => setAccountConfirmPassword(e.target.value)} minLength={8} autoComplete="new-password" placeholder="Enter the new password again" required /></label>
+                <div className="profile-actions"><button className="profile-save-button" type="submit" disabled={passwordBusy}><Save size={15} /> {passwordBusy ? 'Updating…' : 'Update password'}</button><button className="profile-cancel-button" type="button" onClick={() => { setShowPasswordForm(false); setAccountNewPassword(''); setAccountConfirmPassword(''); setProfileNotice('') }}>Cancel</button></div>
+              </form>}
+            </div>
             {profileNotice && <p className="profile-notice" role="status">{profileNotice}</p>}
           </section>
           <section className="available-courses-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
