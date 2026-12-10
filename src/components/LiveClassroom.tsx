@@ -59,7 +59,7 @@ export default function LiveClassroom({ sessionId, title, onClose }: LiveClassro
   }
 
   if (error) {
-    return <div className="live-classroom-overlay"><section className="live-classroom-loading"><button className="live-classroom-close" type="button" onClick={onClose}>×</button><h2>Unable to join class</h2><p role="alert">{error}</p><button type="button" onClick={onClose}>Back to dashboard</button></section></div>
+    return <div className="live-classroom-overlay"><section className="live-classroom-loading"><button className="live-classroom-close" type="button" onClick={onClose}>×</button><h2>Unable to join class</h2><p role="alert">{error}</p><p className="live-classroom-status">{connectionStatus}</p><button type="button" onClick={onClose}>Back to dashboard</button></section></div>
   }
 
   return (
