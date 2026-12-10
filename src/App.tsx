@@ -323,7 +323,10 @@ export default function App() {
       setAcademyEnrollments(rows => rows.map(row => row.enrollment_id === enrollment.enrollment_id ? { ...row, status } : row))
       setEnrollmentsNotice('Enrollment status updated successfully.')
     } catch (error) {
-      setEnrollmentsNotice(error instanceof Error ? error.message : 'Could not update this enrollment.')
+      const message = typeof error === 'object' && error !== null && 'message' in error
+        ? String((error as { message: unknown }).message)
+        : error instanceof Error ? error.message : 'Could not update this enrollment.'
+      setEnrollmentsNotice(message)
     } finally {
       setEnrollmentActionId(null)
     }
