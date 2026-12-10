@@ -394,8 +394,8 @@ export default function App() {
   async function changeAccountPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase || !currentUser) return
-    if (accountNewPassword.length < 8) {
-      setProfileNotice('Use at least 8 characters for your new password.')
+    if (accountNewPassword.length < 6) {
+      setProfileNotice('Use at least 6 characters for your new password.')
       return
     }
     if (accountNewPassword !== accountConfirmPassword) {
@@ -886,7 +886,7 @@ export default function App() {
             </form> : <div className="profile-details"><div><small>FULL NAME</small><strong>{profileName || studentName}</strong></div><div><small>PHONE NUMBER</small><strong>{profilePhone || 'Not added'}</strong></div><span className="student-status"><span /> Student account</span></div>}
             <div className="profile-security">
               {!showPasswordForm ? <button type="button" className="profile-password-button" onClick={() => { setProfileNotice(''); setShowPasswordForm(true) }}>Change password</button> : <form className="profile-form profile-password-form" onSubmit={changeAccountPassword}>
-                <label>New password<input type="password" value={accountNewPassword} onChange={e => setAccountNewPassword(e.target.value)} minLength={8} autoComplete="new-password" placeholder="At least 8 characters" required /></label>
+                <label>New password<input type="password" value={accountNewPassword} onChange={e => setAccountNewPassword(e.target.value)} minLength={6} autoComplete="new-password" placeholder="At least 6 characters" required /></label>
                 <label>Confirm new password<input type="password" value={accountConfirmPassword} onChange={e => setAccountConfirmPassword(e.target.value)} minLength={8} autoComplete="new-password" placeholder="Enter the new password again" required /></label>
                 <div className="profile-actions"><button className="profile-save-button" type="submit" disabled={passwordBusy}><Save size={15} /> {passwordBusy ? 'Updating…' : 'Update password'}</button><button className="profile-cancel-button" type="button" onClick={() => { setShowPasswordForm(false); setAccountNewPassword(''); setAccountConfirmPassword(''); setProfileNotice('') }}>Cancel</button></div>
               </form>}
