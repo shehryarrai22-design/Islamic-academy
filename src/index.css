@@ -111,7 +111,7 @@
 .course-access-message{margin:14px 0;padding:12px 14px;background:#f8f6ee;border-left:2px solid #b69a5c;color:#6d756f;font-size:11px;line-height:1.7}
 
 /* Student account security */
-.profile-security{border-top:1px solid #ebe8df;margin-top:20px;padding-top:16px}
+.profile-photo-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 0 58px}.profile-photo-button{display:inline-flex;align-items:center;justify-content:center;border:1px solid #d9d2c1;background:#fff;color:#244638;padding:10px 13px;border-radius:2px;font-size:11px;font-weight:700;cursor:pointer}.profile-photo-button:hover{border-color:#b69a5c;background:#fbfaf6}.profile-photo-button input{display:none}.profile-photo-actions>small{font-size:10px;color:#89938d}.profile-avatar{overflow:hidden;flex:0 0 44px}.profile-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}@media(max-width:600px){.profile-photo-actions{margin-left:0}}.profile-security{border-top:1px solid #ebe8df;margin-top:20px;padding-top:16px}
 .profile-password-button{border:1px solid #d9d2c1;background:#fff;color:#244638;padding:10px 13px;font:700 10px 'DM Sans',sans-serif;cursor:pointer;transition:.18s}
 .profile-password-button:hover{border-color:#b69a5c;background:#fbfaf6}
 .profile-password-form{margin-top:4px}
