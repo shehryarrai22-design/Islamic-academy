@@ -46,6 +46,12 @@ export default function App() {
   const [accountConfirmPassword, setAccountConfirmPassword] = useState('')
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [myCourses, setMyCourses] = useState<any[]>([])
+  const [classSessions, setClassSessions] = useState<any[]>([])
+  const [classSessionsLoading, setClassSessionsLoading] = useState(false)
+  const [classSessionsNotice, setClassSessionsNotice] = useState('')
+  const [attendanceRecords, setAttendanceRecords] = useState<any[]>([])
+  const [attendanceLoading, setAttendanceLoading] = useState(false)
+  const [attendanceNotice, setAttendanceNotice] = useState('')
   const [notifications, setNotifications] = useState<any[]>([])
   const [notificationsLoading, setNotificationsLoading] = useState(false)
   const [notificationsNotice, setNotificationsNotice] = useState('')
@@ -274,6 +280,50 @@ export default function App() {
       } finally { if (active) setCoursesLoading(false) }
     }
     loadMyCourses()
+    return () => { active = false }
+  }, [currentUser?.id])
+
+  useEffect(() => {
+    if (!supabase || !currentUser) {
+      setClassSessions([])
+      setAttendanceRecords([])
+      return
+    }
+    let active = true
+    setClassSessionsLoading(true)
+    setAttendanceLoading(true)
+    setClassSessionsNotice('')
+    setAttendanceNotice('')
+    async function loadStudentClassInfo() {
+      const [sessionsResult, attendanceResult] = await Promise.all([
+        supabase.from('class_sessions')
+          .select('id, title, description, scheduled_at, meeting_url, courses(title)')
+          .eq('is_published', true)
+          .gte('scheduled_at', new Date().toISOString())
+          .order('scheduled_at', { ascending: true })
+          .limit(20),
+        supabase.from('attendance')
+          .select('id, status, marked_at, class_sessions(title, scheduled_at)')
+          .eq('student_id', currentUser.id)
+          .order('marked_at', { ascending: false })
+          .limit(50),
+      ])
+      if (!active) return
+      if (sessionsResult.error) setClassSessionsNotice(sessionsResult.error.message)
+      else setClassSessions(sessionsResult.data || [])
+      if (attendanceResult.error) setAttendanceNotice(attendanceResult.error.message)
+      else setAttendanceRecords(attendanceResult.data || [])
+      setClassSessionsLoading(false)
+      setAttendanceLoading(false)
+    }
+    loadStudentClassInfo().catch(error => {
+      if (!active) return
+      const message = error instanceof Error ? error.message : 'Could not load class information.'
+      setClassSessionsNotice(message)
+      setAttendanceNotice(message)
+      setClassSessionsLoading(false)
+      setAttendanceLoading(false)
+    })
     return () => { active = false }
   }, [currentUser?.id])
 
@@ -1157,8 +1207,22 @@ export default function App() {
             <article className="dashboard-card courses-dashboard-card"><span><BookOpen size={21} /></span><h3>My Courses</h3>
               {coursesLoading ? <p>Loading your courses…</p> : coursesNotice ? <p>{coursesNotice}</p> : myCourses.length ? <div className="my-course-list">{myCourses.map((course: any) => <button type="button" className="my-course-item" key={course.id} onClick={() => canOpenEnrolledCourse(course.enrollmentStatus) && setSelectedCourse(course)} disabled={!canOpenEnrolledCourse(course.enrollmentStatus)}><strong>{course.title}</strong><small className={"enrollment-status-label status-" + (course.enrollmentStatus || "pending").toLowerCase()}>{getEnrollmentStatusLabel(course.enrollmentStatus)}</small>{course.description && <p>{course.description}</p>}<span className="course-open-label">{canOpenEnrolledCourse(course.enrollmentStatus) ? "Open course →" : course.enrollmentStatus === "rejected" ? "Contact academy for help" : "Waiting for approval"}</span></button>)}</div> : <p>You are not enrolled in any courses yet. Your courses will appear here after the academy enrols you.</p>}
               <small>COURSES</small></article>
-            <article className="dashboard-card"><span><CalendarDays size={21} /></span><h3>Class Schedule</h3><p>Your upcoming live classes and lesson timings will be shown here.</p><small>SCHEDULE</small></article>
-            <article className="dashboard-card"><span><ShieldCheck size={21} /></span><h3>Attendance</h3><p>Keep track of your class attendance and participation.</p><small>RECORD</small></article>
+            <article className="dashboard-card student-live-classes-card"><span><CalendarDays size={21} /></span><h3>Class Schedule</h3>
+              {classSessionsLoading ? <p>Loading upcoming classes…</p> : classSessionsNotice ? <p role="status">{classSessionsNotice}</p> : classSessions.length ? <div className="my-course-list">{classSessions.map((session: any) => <div className="my-course-item" key={session.id}>
+                <strong>{session.title}</strong>
+                <small>{session.courses?.title || 'Academy class'}</small>
+                <p>{new Date(session.scheduled_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                {session.description && <p>{session.description}</p>}
+                {session.meeting_url && <a className="course-open-label" href={session.meeting_url} target="_blank" rel="noreferrer">Join class →</a>}
+              </div>)}</div> : <p>No upcoming classes have been scheduled yet. Your published class timings will appear here.</p>}
+              <small>SCHEDULE</small></article>
+            <article className="dashboard-card student-attendance-card"><span><ShieldCheck size={21} /></span><h3>Attendance</h3>
+              {attendanceLoading ? <p>Loading attendance…</p> : attendanceNotice ? <p role="status">{attendanceNotice}</p> : attendanceRecords.length ? <div className="my-course-list">{attendanceRecords.map((record: any) => <div className="my-course-item" key={record.id}>
+                <strong>{record.class_sessions?.title || 'Class session'}</strong>
+                <small className={'enrollment-status-label status-' + String(record.status || '').toLowerCase()}>{String(record.status || 'unknown').toUpperCase()}</small>
+                <p>{record.class_sessions?.scheduled_at ? new Date(record.class_sessions.scheduled_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : record.marked_at ? new Date(record.marked_at).toLocaleDateString() : 'Date not available'}</p>
+              </div>)}</div> : <p>No attendance records have been added yet.</p>}
+              <small>RECORD</small></article>
             <article className="dashboard-card"><span><GraduationCap size={21} /></span><h3>Learning Progress</h3><p>Follow your lesson completion and progress through each course.</p><small>PROGRESS</small></article>
           </div>}
           <div className="dashboard-note" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'flex' }}><MoonStar size={19} /><p><strong>You're all set.</strong> Your account is active. Course content and class details will appear here as soon as the academy team sets up your enrolment.</p></div>
