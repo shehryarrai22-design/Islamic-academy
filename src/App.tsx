@@ -270,7 +270,7 @@ export default function App() {
   }, [currentUser?.id])
 
   useEffect(() => {
-    if (!supabase || !currentUser || ['admin', 'super_admin'].includes(userRole)) {
+    if (!supabase || !currentUser) {
       setNotifications([])
       return
     }
@@ -976,7 +976,7 @@ export default function App() {
             </div>
             {profileNotice && <p className="profile-notice" role="status">{profileNotice}</p>}
           </section>
-          <section className="notifications-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
+          <section className="notifications-panel">
             <div className="dashboard-section-heading">
               <div><div className="section-kicker">STAY CONNECTED</div><h2><Bell size={21} /> Notifications</h2><p>Important updates from your academy.</p></div>
               <span className="notification-count">{notifications.filter(item => !item.is_read).length} unread</span>
