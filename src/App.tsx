@@ -2,6 +2,19 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X, UserRound, Pencil, Save } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
+function getEnrollmentStatusLabel(status: string) {
+  const normalized = (status || 'pending').toLowerCase()
+  if (normalized === 'active' || normalized === 'approved') return 'Approved'
+  if (normalized === 'rejected') return 'Rejected'
+  if (normalized === 'completed') return 'Completed'
+  if (normalized === 'cancelled') return 'Cancelled'
+  return 'Pending'
+}
+
+function canOpenEnrolledCourse(status: string) {
+  return ['active', 'approved', 'completed'].includes((status || '').toLowerCase())
+}
+
 const benefits = [
   { icon: Users, title: 'Dedicated teachers', text: 'Learn with caring teachers who guide your progress.' },
   { icon: CalendarDays, title: 'Flexible learning', text: 'Find a learning routine that fits your day.' },
@@ -864,13 +877,13 @@ export default function App() {
             <div className="section-kicker">YOUR ENROLLED COURSE</div>
             <h2>{selectedCourse.title}</h2>
             <p>{selectedCourse.description || 'Your course information will be provided by the academy.'}</p>
-            <span className="course-detail-status">{selectedCourse.enrollmentStatus.toUpperCase()}</span>
+            <span className={"course-detail-status status-" + (selectedCourse.enrollmentStatus || "pending").toLowerCase()}>{getEnrollmentStatusLabel(selectedCourse.enrollmentStatus)}</span>{!canOpenEnrolledCourse(selectedCourse.enrollmentStatus) && <p className="course-access-message">{selectedCourse.enrollmentStatus === "rejected" ? "This request was not approved. Please contact the academy for help." : "Your request is waiting for admin approval. Course lessons will unlock once it is approved."}</p>}
             <div className="course-lessons-heading"><h3>Course lessons</h3>
               {lessonsLoading ? <p>Loading lessons…</p> : lessonsNotice ? <p role="status">{lessonsNotice}</p> : lessons.length ? <div className="lesson-list">{lessons.map((lesson: any, index: number) => <article className={expandedLessonId === lesson.id ? 'lesson-item lesson-item-open' : 'lesson-item'} key={lesson.id}><div className="lesson-number">{index + 1}</div><div className="lesson-body"><button type="button" className="lesson-open-button" aria-expanded={expandedLessonId === lesson.id} onClick={() => setExpandedLessonId(current => current === lesson.id ? null : lesson.id)}><span>{lesson.title}</span><span className="lesson-open-label">{expandedLessonId === lesson.id ? 'Close lesson −' : 'Open lesson +'}</span></button>{expandedLessonId === lesson.id && <div className="lesson-expanded">{lesson.description && <p>{lesson.description}</p>}{lesson.content && <div className="lesson-content">{lesson.content}</div>}<div className="lesson-links">{lesson.video_url && <a href={lesson.video_url} target="_blank" rel="noreferrer"><PlayCircle size={14} /> Watch lesson</a>}{lesson.pdf_url && <a href={lesson.pdf_url} target="_blank" rel="noreferrer"><BookMarked size={14} /> Open PDF</a>}{!lesson.content && !lesson.video_url && !lesson.pdf_url && <p>Lesson details will be added by the academy.</p>}</div></div>}</div></article>)}</div> : <p>No lessons have been published for this course yet.</p>}
             </div>
           </section> : <div className="dashboard-grid" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'grid' }}>
             <article className="dashboard-card courses-dashboard-card"><span><BookOpen size={21} /></span><h3>My Courses</h3>
-              {coursesLoading ? <p>Loading your courses…</p> : coursesNotice ? <p>{coursesNotice}</p> : myCourses.length ? <div className="my-course-list">{myCourses.map((course: any) => <button type="button" className="my-course-item" key={course.id} onClick={() => setSelectedCourse(course)}><strong>{course.title}</strong><small>{course.enrollmentStatus.toUpperCase()}</small>{course.description && <p>{course.description}</p>}<span className="course-open-label">Open course →</span></button>)}</div> : <p>You are not enrolled in any courses yet. Your courses will appear here after the academy enrols you.</p>}
+              {coursesLoading ? <p>Loading your courses…</p> : coursesNotice ? <p>{coursesNotice}</p> : myCourses.length ? <div className="my-course-list">{myCourses.map((course: any) => <button type="button" className="my-course-item" key={course.id} onClick={() => canOpenEnrolledCourse(course.enrollmentStatus) && setSelectedCourse(course)} disabled={!canOpenEnrolledCourse(course.enrollmentStatus)}><strong>{course.title}</strong><small className={"enrollment-status-label status-" + (course.enrollmentStatus || "pending").toLowerCase()}>{getEnrollmentStatusLabel(course.enrollmentStatus)}</small>{course.description && <p>{course.description}</p>}<span className="course-open-label">{canOpenEnrolledCourse(course.enrollmentStatus) ? "Open course →" : course.enrollmentStatus === "rejected" ? "Contact academy for help" : "Waiting for approval"}</span></button>)}</div> : <p>You are not enrolled in any courses yet. Your courses will appear here after the academy enrols you.</p>}
               <small>COURSES</small></article>
             <article className="dashboard-card"><span><CalendarDays size={21} /></span><h3>Class Schedule</h3><p>Your upcoming live classes and lesson timings will be shown here.</p><small>SCHEDULE</small></article>
             <article className="dashboard-card"><span><ShieldCheck size={21} /></span><h3>Attendance</h3><p>Keep track of your class attendance and participation.</p><small>RECORD</small></article>
