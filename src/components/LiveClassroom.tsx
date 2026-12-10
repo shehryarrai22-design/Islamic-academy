@@ -14,6 +14,7 @@ export default function LiveClassroom({ sessionId, title, onClose }: LiveClassro
   const [serverUrl, setServerUrl] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [connectionStatus, setConnectionStatus] = useState('Connecting to the classroom…')
 
   async function connectToClass() {
     if (!supabase) {
@@ -74,8 +75,14 @@ export default function LiveClassroom({ sessionId, title, onClose }: LiveClassro
           connect={true}
           video={true}
           audio={true}
-          onDisconnected={onClose}
-          onError={(reason) => setError(reason.message || 'The live classroom connection failed.')}
+          onDisconnected={(reason) => {
+            setConnectionStatus(reason ? `Disconnected: ${String(reason)}` : 'Disconnected from the live classroom.')
+            setError('The connection to the live classroom was lost. Please check your internet connection and try again.')
+          }}
+          onError={(reason) => {
+            setConnectionStatus('LiveKit connection error')
+            setError(reason.message || 'The live classroom connection failed.')
+          }}
         >
           <VideoConference />
         </LiveKitRoom>
