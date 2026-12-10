@@ -109,3 +109,10 @@
 .my-course-item:disabled{cursor:default;opacity:1;transform:none;background:#fbfaf6}
 .my-course-item:disabled .course-open-label{color:#8b918c}
 .course-access-message{margin:14px 0;padding:12px 14px;background:#f8f6ee;border-left:2px solid #b69a5c;color:#6d756f;font-size:11px;line-height:1.7}
+
+/* Student account security */
+.profile-security{border-top:1px solid #ebe8df;margin-top:20px;padding-top:16px}
+.profile-password-button{border:1px solid #d9d2c1;background:#fff;color:#244638;padding:10px 13px;font:700 10px 'DM Sans',sans-serif;cursor:pointer;transition:.18s}
+.profile-password-button:hover{border-color:#b69a5c;background:#fbfaf6}
+.profile-password-form{margin-top:4px}
+.profile-password-form label{max-width:420px}
