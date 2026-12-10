@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LiveKitRoom, VideoConference } from '@livekit/components-react'
 import '@livekit/components-styles'
 import { supabase } from '../lib/supabase'
@@ -43,12 +43,15 @@ export default function LiveClassroom({ sessionId, title, onClose }: LiveClassro
     setLoading(false)
   }
 
-  useState(() => {
+  useEffect(() => {
+    let active = true
     connectToClass().catch((reason) => {
+      if (!active) return
       setError(reason instanceof Error ? reason.message : 'Could not connect to the live classroom.')
       setLoading(false)
     })
-  })
+    return () => { active = false }
+  }, [sessionId])
 
   if (loading) {
     return <div className="live-classroom-overlay"><section className="live-classroom-loading"><p>Preparing your live classroom…</p><button type="button" onClick={onClose}>Cancel</button></section></div>
