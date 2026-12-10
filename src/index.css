@@ -237,3 +237,22 @@
   .notification-item { gap: 10px; padding: 13px; }
   .notification-item-heading { display: grid; }
 }
+
+
+/* Academy announcements */
+.announcement-management{max-width:100%}
+.announcement-form{max-width:820px}
+.announcement-admin-item{align-items:flex-start}
+.announcement-admin-info{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:start;gap:8px 12px;min-width:0;flex:1}
+.announcement-admin-info>small{grid-column:1/-1;color:#89928b;font-size:10px}
+.announcement-admin-info>p{grid-column:1/-1;margin:3px 0 0;color:#6f7b73;font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.announcement-admin-item .admin-existing-actions{flex-shrink:0}
+.student-announcements-panel{margin:0 0 30px;padding:28px;border:1px solid #e5dfd0;border-radius:16px;background:#fffefa;box-shadow:0 10px 30px rgba(25,57,43,.04)}
+.student-announcements-panel .dashboard-section-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.student-announcements-panel .dashboard-section-heading h2{display:flex;align-items:center;gap:9px}
+.announcement-student-list{display:grid;gap:13px}
+.announcement-student-item{padding:19px 20px;border:1px solid #e8ece6;border-left:3px solid #b69a5c;background:#fff}
+.announcement-student-date{color:#9a8050;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.announcement-student-item h3{margin:8px 0;color:#214337;font:600 19px 'Playfair Display',serif}
+.announcement-student-item p{margin:0;color:#66736a;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:640px){.student-announcements-panel{padding:20px 16px}.announcement-admin-item{flex-direction:column}.announcement-admin-info{width:100%}.announcement-admin-item .admin-existing-actions{width:100%}.announcement-admin-item .admin-existing-actions button{flex:1}}
