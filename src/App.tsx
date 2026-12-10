@@ -36,6 +36,8 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [profileName, setProfileName] = useState('')
   const [profilePhone, setProfilePhone] = useState('')
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState('')
+  const [avatarBusy, setAvatarBusy] = useState(false)
   const [profileEditing, setProfileEditing] = useState(false)
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileNotice, setProfileNotice] = useState('')
@@ -228,12 +230,13 @@ export default function App() {
   useEffect(() => {
     if (!supabase || !currentUser) return
     let active = true
-    supabase.from('profiles').select('full_name, phone').eq('id', currentUser.id).maybeSingle()
+    supabase.from('profiles').select('full_name, phone, avatar_url').eq('id', currentUser.id).maybeSingle()
       .then(({ data, error }) => {
         if (!active) return
         if (error) { setProfileNotice('Could not load profile details.'); return }
         setProfileName(data?.full_name || currentUser.user_metadata?.full_name || '')
         setProfilePhone(data?.phone || '')
+        setProfileAvatarUrl(data?.avatar_url || '')
       })
     return () => { active = false }
   }, [currentUser?.id])
@@ -416,6 +419,51 @@ export default function App() {
     } finally {
       setPasswordBusy(false)
     }
+  }
+
+  async function uploadProfilePhoto(event: any) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!supabase || !currentUser || !file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setProfileNotice('Choose a JPG, PNG or WebP image.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileNotice('The photo must be 5 MB or smaller.')
+      return
+    }
+    setAvatarBusy(true)
+    setProfileNotice('')
+    try {
+      const path = currentUser.id + '/avatar'
+      const { error: uploadError } = await supabase.storage.from('profile-photos').upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' })
+      if (uploadError) throw uploadError
+      const { data } = supabase.storage.from('profile-photos').getPublicUrl(path)
+      const avatarUrl = data.publicUrl + '?t=' + Date.now()
+      const { error: profileError } = await supabase.from('profiles').update({ avatar_url: avatarUrl }).eq('id', currentUser.id)
+      if (profileError) throw profileError
+      setProfileAvatarUrl(avatarUrl)
+      setProfileNotice('Profile photo updated successfully.')
+    } catch (error) {
+      setProfileNotice(error instanceof Error ? error.message : 'Could not upload your photo.')
+    } finally { setAvatarBusy(false) }
+  }
+
+  async function removeProfilePhoto() {
+    if (!supabase || !currentUser) return
+    setAvatarBusy(true)
+    setProfileNotice('')
+    try {
+      const { error: storageError } = await supabase.storage.from('profile-photos').remove([currentUser.id + '/avatar'])
+      if (storageError) throw storageError
+      const { error: profileError } = await supabase.from('profiles').update({ avatar_url: null }).eq('id', currentUser.id)
+      if (profileError) throw profileError
+      setProfileAvatarUrl('')
+      setProfileNotice('Profile photo removed.')
+    } catch (error) {
+      setProfileNotice(error instanceof Error ? error.message : 'Could not remove your photo.')
+    } finally { setAvatarBusy(false) }
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -875,7 +923,7 @@ export default function App() {
           </div>
           <section className="student-profile student-profile-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
             <div className="profile-heading">
-              <span className="profile-avatar"><UserRound size={24} /></span>
+              <span className="profile-avatar">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Your profile" /> : <UserRound size={24} />}</span>
               <div><strong>My Profile</strong><small>{currentUser.email}</small></div>
               {!profileEditing && <button className="profile-edit-button" onClick={() => { setProfileNotice(''); setProfileEditing(true) }}><Pencil size={14} /> Edit profile</button>}
             </div>
@@ -884,6 +932,7 @@ export default function App() {
               <label>Phone number<input type="tel" value={profilePhone} onChange={e => setProfilePhone(e.target.value)} placeholder="Optional" maxLength={30} /></label>
               <div className="profile-actions"><button className="profile-save-button" type="submit" disabled={profileBusy}><Save size={15} /> {profileBusy ? 'Saving…' : 'Save changes'}</button><button className="profile-cancel-button" type="button" onClick={() => { setProfileEditing(false); setProfileNotice('') }}>Cancel</button></div>
             </form> : <div className="profile-details"><div><small>FULL NAME</small><strong>{profileName || studentName}</strong></div><div><small>PHONE NUMBER</small><strong>{profilePhone || 'Not added'}</strong></div><span className="student-status"><span /> Student account</span></div>}
+            <div className="profile-photo-actions"><label className="profile-photo-button">{avatarBusy ? 'Please wait…' : profileAvatarUrl ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadProfilePhoto} disabled={avatarBusy} /></label>{profileAvatarUrl && <button type="button" className="profile-cancel-button" onClick={removeProfilePhoto} disabled={avatarBusy}>Remove photo</button>}<small>JPG, PNG or WebP · Maximum 5 MB</small></div>
             <div className="profile-security">
               {!showPasswordForm ? <button type="button" className="profile-password-button" onClick={() => { setProfileNotice(''); setShowPasswordForm(true) }}>Change password</button> : <form className="profile-form profile-password-form" onSubmit={changeAccountPassword}>
                 <label>New password<input type="password" value={accountNewPassword} onChange={e => setAccountNewPassword(e.target.value)} minLength={6} autoComplete="new-password" placeholder="At least 6 characters" required /></label>
