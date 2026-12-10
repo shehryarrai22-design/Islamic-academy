@@ -58,6 +58,8 @@ export default function App() {
   const [publicCourses, setPublicCourses] = useState<any[]>([])
   const [publicCoursesLoading, setPublicCoursesLoading] = useState(true)
   const [publicCoursesNotice, setPublicCoursesNotice] = useState('')
+  const [enrollmentBusyCourseId, setEnrollmentBusyCourseId] = useState<string | null>(null)
+  const [enrollmentRequestNotice, setEnrollmentRequestNotice] = useState('')
   const [activeAdminPage, setActiveAdminPage] = useState('dashboard')
   const [academyStudents, setAcademyStudents] = useState<any[]>([])
   const [studentsLoading, setStudentsLoading] = useState(false)
@@ -271,6 +273,33 @@ export default function App() {
     loadLessons()
     return () => { active = false }
   }, [currentUser?.id, selectedCourse?.id])
+
+  async function requestEnrollment(course: any) {
+    if (!supabase || !currentUser) return
+    if (myCourses.some((item: any) => item.id === course.id)) {
+      setEnrollmentRequestNotice('You have already requested or joined this course.')
+      return
+    }
+    setEnrollmentBusyCourseId(course.id)
+    setEnrollmentRequestNotice('')
+    try {
+      const { error } = await supabase.from('enrollments').insert({
+        student_id: currentUser.id,
+        course_id: course.id,
+        status: 'pending',
+      })
+      if (error) throw error
+      setMyCourses((items: any[]) => [...items, { ...course, enrollmentStatus: 'pending' }])
+      setEnrollmentRequestNotice('Your enrollment request has been sent. The academy will review it soon.')
+    } catch (error) {
+      const message = typeof error === 'object' && error !== null && 'message' in error
+        ? String((error as { message: unknown }).message)
+        : 'Could not submit your request. Please try again.'
+      setEnrollmentRequestNotice(message)
+    } finally {
+      setEnrollmentBusyCourseId(null)
+    }
+  }
 
   async function refreshEnrollments() {
     if (!supabase) return
@@ -809,6 +838,21 @@ export default function App() {
               <div className="profile-actions"><button className="profile-save-button" type="submit" disabled={profileBusy}><Save size={15} /> {profileBusy ? 'Saving…' : 'Save changes'}</button><button className="profile-cancel-button" type="button" onClick={() => { setProfileEditing(false); setProfileNotice('') }}>Cancel</button></div>
             </form> : <div className="profile-details"><div><small>FULL NAME</small><strong>{profileName || studentName}</strong></div><div><small>PHONE NUMBER</small><strong>{profilePhone || 'Not added'}</strong></div><span className="student-status"><span /> Student account</span></div>}
             {profileNotice && <p className="profile-notice" role="status">{profileNotice}</p>}
+          </section>
+          <section className="available-courses-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
+            <div className="dashboard-section-heading"><div><div className="section-kicker">CONTINUE YOUR JOURNEY</div><h2>Available Courses</h2><p>Choose a course and send an enrollment request.</p></div></div>
+            {enrollmentRequestNotice && <p className="profile-notice" role="status">{enrollmentRequestNotice}</p>}
+            {publicCoursesLoading ? <p>Loading available courses…</p> : publicCoursesNotice ? <p role="status">{publicCoursesNotice}</p> : publicCourses.length ? <div className="dashboard-grid">
+              {publicCourses.map((course: any) => {
+                const existing = myCourses.find((item: any) => item.id === course.id)
+                return <article className="dashboard-card" key={course.id}>
+                  <div className="course-detail-icon"><BookOpen size={22} /></div>
+                  <h3>{course.title}</h3>
+                  <p>{course.description || 'Explore this course and begin your learning journey.'}</p>
+                  {existing ? <span className="course-detail-status">{String(existing.enrollmentStatus || 'pending').toUpperCase()}</span> : <button type="button" className="admin-submit-button" onClick={() => requestEnrollment(course)} disabled={coursesLoading || enrollmentBusyCourseId === course.id}>{enrollmentBusyCourseId === course.id ? 'Sending request…' : 'Apply for Course'}</button>}
+                </article>
+              })}
+            </div> : <p>No courses are currently available.</p>}
           </section>
           <div className="dashboard-section-heading" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'flex' }}><div><div className="section-kicker">YOUR ACADEMIC OVERVIEW</div><h2>{selectedCourse ? selectedCourse.title : 'My learning'}</h2></div></div>
           {selectedCourse ? <section className="course-detail-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
