@@ -148,6 +148,14 @@ export default function App() {
   const [recordingFile, setRecordingFile] = useState<File | null>(null)
   const [editingRecordingId, setEditingRecordingId] = useState<string | null>(null)
   const [recordingBusy, setRecordingBusy] = useState(false)
+  const [studentRecordings, setStudentRecordings] = useState<any[]>([])
+  const [studentRecordingProgress, setStudentRecordingProgress] = useState<Record<string, any>>({})
+  const [studentRecordingsLoading, setStudentRecordingsLoading] = useState(false)
+  const [studentRecordingsNotice, setStudentRecordingsNotice] = useState('')
+  const [activeRecording, setActiveRecording] = useState<any>(null)
+  const [activeRecordingUrl, setActiveRecordingUrl] = useState('')
+  const [recordingPlayerLoading, setRecordingPlayerLoading] = useState(false)
+  const [recordingPlaybackRate, setRecordingPlaybackRate] = useState(1)
 
   useEffect(() => {
     if (!supabase) {
@@ -1257,6 +1265,67 @@ export default function App() {
     setRecordingBusy(false)
   }
 
+  useEffect(() => {
+    if (!supabase || !currentUser || ['admin', 'super_admin'].includes(userRole)) return
+    let active = true
+    setStudentRecordingsLoading(true)
+    setStudentRecordingsNotice('')
+    Promise.all([
+      supabase.from('recorded_classes').select('id, title, description, source_type, video_url, storage_path, pdf_url, category, course_id, courses(title), created_at').eq('is_published', true).order('created_at', { ascending: false }),
+      supabase.from('recorded_class_progress').select('recorded_class_id, watched_seconds, completed').eq('student_id', currentUser.id),
+    ]).then(([recordingsResult, progressResult]) => {
+      if (!active) return
+      if (recordingsResult.error) setStudentRecordingsNotice(recordingsResult.error.message)
+      else setStudentRecordings(recordingsResult.data || [])
+      if (progressResult.error) setStudentRecordingsNotice(current => current || progressResult.error.message)
+      else setStudentRecordingProgress(Object.fromEntries((progressResult.data || []).map((row: any) => [row.recorded_class_id, row])))
+      setStudentRecordingsLoading(false)
+    })
+    return () => { active = false }
+  }, [currentUser?.id, userRole])
+
+  function getYouTubeEmbedUrl(url: string) {
+    try {
+      const parsed = new URL(url)
+      const host = parsed.hostname.replace(/^www\./, '')
+      let videoId = ''
+      if (host === 'youtu.be') videoId = parsed.pathname.slice(1)
+      else if (host.endsWith('youtube.com')) videoId = parsed.searchParams.get('v') || parsed.pathname.split('/').filter(Boolean).pop() || ''
+      return videoId ? 'https://www.youtube-nocookie.com/embed/' + videoId : ''
+    } catch { return '' }
+  }
+
+  async function openRecordedClass(item: any) {
+    if (!supabase) return
+    setActiveRecording(item)
+    setActiveRecordingUrl('')
+    setRecordingPlayerLoading(true)
+    setRecordingPlaybackRate(1)
+    if (item.source_type === 'youtube') {
+      const embedUrl = getYouTubeEmbedUrl(item.video_url || '')
+      if (!embedUrl) setStudentRecordingsNotice('This YouTube link is not recognised. Please contact the academy.')
+      else setActiveRecordingUrl(embedUrl)
+      setRecordingPlayerLoading(false)
+      return
+    }
+    const { data, error } = await supabase.storage.from('recorded-class-videos').createSignedUrl(item.storage_path, 3600)
+    if (error) setStudentRecordingsNotice(error.message)
+    else setActiveRecordingUrl(data.signedUrl)
+    setRecordingPlayerLoading(false)
+  }
+
+  async function saveRecordingProgress(item: any, seconds: number, completed = false) {
+    if (!supabase || !currentUser || !item?.id || !Number.isFinite(seconds)) return
+    const watched = Math.max(0, Math.floor(seconds))
+    const { error } = await supabase.from('recorded_class_progress').upsert({
+      student_id: currentUser.id,
+      recorded_class_id: item.id,
+      watched_seconds: watched,
+      completed,
+    }, { onConflict: 'student_id,recorded_class_id' })
+    if (!error) setStudentRecordingProgress(current => ({ ...current, [item.id]: { recorded_class_id: item.id, watched_seconds: watched, completed } }))
+  }
+
   if (currentUser) {
     const studentName = currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0] || 'Student'
     return (
@@ -1582,6 +1651,23 @@ export default function App() {
               </article>)}
             </div> : <div className="notifications-empty"><Bell size={22} /><p>You’re all caught up. New academy updates will appear here.</p></div>}
           </section>
+          <section className="available-courses-panel student-recordings-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
+            <div className="dashboard-section-heading"><div><div className="section-kicker">LEARN ANYTIME</div><h2>Recorded Classes</h2><p>Watch published lessons and continue learning at your own pace.</p></div></div>
+            {studentRecordingsNotice && <p className="profile-notice" role="status">{studentRecordingsNotice}</p>}
+            {studentRecordingsLoading ? <p>Loading recorded classes…</p> : studentRecordings.length ? <div className="dashboard-grid">
+              {studentRecordings.map((item: any) => {
+                const progress = studentRecordingProgress[item.id]
+                return <article className="dashboard-card" key={item.id}>
+                  <span><PlayCircle size={21} /></span><h3>{item.title}</h3>
+                  <small>{item.courses?.title || 'General academy'} · {item.category || 'Recorded lesson'}</small>
+                  <p>{item.description || 'Open this recording to watch the class.'}</p>
+                  {progress?.completed ? <small>COMPLETED</small> : progress?.watched_seconds ? <small>Continue · {Math.floor(progress.watched_seconds / 60)} min watched</small> : <small>NOT STARTED</small>}
+                  <button type="button" className="admin-submit-button" onClick={() => openRecordedClass(item)}> {progress?.watched_seconds ? 'Continue watching' : 'Watch recording'} <ArrowRight size={15} /></button>
+                  {item.pdf_url && <a href={item.pdf_url} target="_blank" rel="noreferrer">Open PDF notes</a>}
+                </article>
+              })}
+            </div> : <p>No recorded classes have been published for your account yet.</p>}
+          </section>
           <section className="available-courses-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
             <div className="dashboard-section-heading"><div><div className="section-kicker">CONTINUE YOUR JOURNEY</div><h2>Available Courses</h2><p>Choose a course and send an enrollment request.</p></div></div>
             {enrollmentRequestNotice && <p className="profile-notice" role="status">{enrollmentRequestNotice}</p>}
@@ -1631,6 +1717,11 @@ export default function App() {
               <small>RECORD</small></article>
             <article className="dashboard-card"><span><GraduationCap size={21} /></span><h3>Learning Progress</h3><p>Follow your lesson completion and progress through each course.</p><small>PROGRESS</small></article>
           </div>}
+          {activeRecording && <div className="jitsi-modal-backdrop" role="dialog" aria-modal="true" aria-label={activeRecording.title + ' recording'}><section className="jitsi-modal recording-player-modal"><header className="jitsi-modal-header"><div><span className="section-kicker">RECORDED CLASS</span><h2>{activeRecording.title}</h2></div><button type="button" className="jitsi-close-button" onClick={() => setActiveRecording(null)} aria-label="Close recording"><X size={20} /></button></header>
+            {recordingPlayerLoading ? <p className="admin-empty-lessons">Preparing your video…</p> : activeRecordingUrl ? activeRecording.source_type === 'youtube' ? <iframe title={activeRecording.title} src={activeRecordingUrl} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <><video controls playsInline autoPlay src={activeRecordingUrl} onLoadedMetadata={e => { const saved = studentRecordingProgress[activeRecording.id]?.watched_seconds || 0; if (saved > 0 && saved < e.currentTarget.duration - 5) e.currentTarget.currentTime = saved }} onTimeUpdate={e => saveRecordingProgress(activeRecording, e.currentTarget.currentTime, false)} onEnded={e => saveRecordingProgress(activeRecording, e.currentTarget.currentTime, true)} /><div className="recording-player-controls"><label>Playback speed <select value={recordingPlaybackRate} onChange={e => { const rate = Number(e.target.value); setRecordingPlaybackRate(rate); const video = document.querySelector('.recording-player-modal video') as HTMLVideoElement | null; if (video) video.playbackRate = rate }}><option value="0.5">0.5×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label></div></> : <p className="admin-notice">The recording could not be opened. Please try again later.</p>}
+            {activeRecording.description && <p className="recording-player-description">{activeRecording.description}</p>}
+            {activeRecording.pdf_url && <a href={activeRecording.pdf_url} target="_blank" rel="noreferrer">Open PDF notes</a>}
+          </section></div>}
           {activeJitsiClass && <div className="jitsi-modal-backdrop" role="dialog" aria-modal="true" aria-label={activeJitsiClass.title + ' live classroom'}><section className="jitsi-modal"><header className="jitsi-modal-header"><div><span className="section-kicker">LIVE CLASSROOM</span><h2>{activeJitsiClass.title}</h2></div><button type="button" className="jitsi-close-button" onClick={() => setActiveJitsiClass(null)} aria-label="Close classroom"><X size={20} /></button></header><iframe title={activeJitsiClass.title + ' Jitsi classroom'} src={'https://meet.jit.si/' + encodeURIComponent(activeJitsiClass.room)} allow="camera; microphone; fullscreen; display-capture; autoplay" referrerPolicy="no-referrer" allowFullScreen /><p className="jitsi-test-note">This is a public Jitsi test room. Anyone who knows the room name may be able to join. Do not share sensitive information.</p></section></div>}
           <div className="dashboard-note" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'flex' }}><MoonStar size={19} /><p><strong>You're all set.</strong> Your account is active. Course content and class details will appear here as soon as the academy team sets up your enrolment.</p></div>
         </main>
