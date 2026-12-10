@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, Bell, BookOpen, BookMarked, CalendarDays, GraduationCap, Menu, MoonStar, PlayCircle, ShieldCheck, Sparkles, Users, X, UserRound, Pencil, Save } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import LiveClassroom from './components/LiveClassroom'
 
 function getEnrollmentStatusLabel(status: string) {
   const normalized = (status || 'pending').toLowerCase()
@@ -47,6 +48,7 @@ export default function App() {
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [myCourses, setMyCourses] = useState<any[]>([])
   const [classSessions, setClassSessions] = useState<any[]>([])
+  const [selectedLiveClass, setSelectedLiveClass] = useState<any>(null)
   const [classSessionsLoading, setClassSessionsLoading] = useState(false)
   const [classSessionsNotice, setClassSessionsNotice] = useState('')
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([])
@@ -1127,6 +1129,7 @@ export default function App() {
     const studentName = currentUser.user_metadata?.full_name || currentUser.email?.split('@')[0] || 'Student'
     return (
       <div className="dashboard-shell">
+        {selectedLiveClass && <LiveClassroom sessionId={selectedLiveClass.id} title={selectedLiveClass.title} onClose={() => setSelectedLiveClass(null)} />}
         <header className="dashboard-header">
           <a className="brand" href="#" aria-label="Islamic Academy dashboard">
             <span className="brand-mark"><MoonStar size={25} /></span>
@@ -1452,7 +1455,7 @@ export default function App() {
                 <small>{session.courses?.title || 'Academy class'}</small>
                 <p>{new Date(session.scheduled_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
                 {session.description && <p>{session.description}</p>}
-                {session.meeting_url && <a className="course-open-label" href={session.meeting_url} target="_blank" rel="noreferrer">Join class →</a>}
+                <button type="button" className="live-class-join-button" onClick={() => setSelectedLiveClass(session)}>Join live classroom <ArrowRight size={15} /></button>
               </div>)}</div> : <p>No upcoming classes have been scheduled yet. Your published class timings will appear here.</p>}
               <small>SCHEDULE</small></article>
             <article className="dashboard-card student-attendance-card"><span><ShieldCheck size={21} /></span><h3>Attendance</h3>
