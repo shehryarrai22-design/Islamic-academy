@@ -116,3 +116,124 @@
 .profile-password-button:hover{border-color:#b69a5c;background:#fbfaf6}
 .profile-password-form{margin-top:4px}
 .profile-password-form label{max-width:420px}
+
+
+/* Student notifications */
+.notifications-panel {
+  margin: 0 0 30px;
+  padding: 28px;
+  border: 1px solid rgba(27, 91, 68, 0.14);
+  border-radius: 20px;
+  background: #fffefa;
+  box-shadow: 0 10px 30px rgba(25, 57, 43, 0.045);
+}
+.notifications-panel .dashboard-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.notifications-panel .dashboard-section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.notification-count {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #edf5ef;
+  color: #286447;
+  font-size: 12px;
+  font-weight: 700;
+}
+.notification-list {
+  display: grid;
+  gap: 12px;
+}
+.notification-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 17px;
+  border: 1px solid #e8ece6;
+  border-radius: 14px;
+  background: #fff;
+}
+.notification-unread {
+  border-color: #c8ddce;
+  background: #f7fbf7;
+}
+.notification-item-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 12px;
+  background: #eaf3ec;
+  color: #286447;
+}
+.notification-item-content {
+  min-width: 0;
+  flex: 1;
+}
+.notification-item-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px 14px;
+}
+.notification-item-heading strong {
+  color: #203c2e;
+  font-size: 14px;
+}
+.notification-item-heading small {
+  color: #89938b;
+  font-size: 11px;
+}
+.notification-item-content p {
+  margin: 6px 0 0;
+  color: #66736a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.notification-read-button {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #286447;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.notification-unread-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: #c49b4b;
+}
+.notifications-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border: 1px dashed #dce5dc;
+  border-radius: 14px;
+  color: #728075;
+}
+.notifications-empty p {
+  margin: 0;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .notifications-panel { padding: 20px 16px; }
+  .notification-item { gap: 10px; padding: 13px; }
+  .notification-item-heading { display: grid; }
+}
