@@ -256,3 +256,51 @@
 .announcement-student-item h3{margin:8px 0;color:#214337;font:600 19px 'Playfair Display',serif}
 .announcement-student-item p{margin:0;color:#66736a;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:640px){.student-announcements-panel{padding:20px 16px}.announcement-admin-item{flex-direction:column}.announcement-admin-info{width:100%}.announcement-admin-item .admin-existing-actions{width:100%}.announcement-admin-item .admin-existing-actions button{flex:1}}
+
+
+/* Student dashboard visual refresh */
+.dashboard-shell{background:linear-gradient(180deg,#f5f5ee 0%,#fbfaf6 360px);color:#24342f}
+.dashboard-header{max-width:1280px;padding-left:clamp(18px,4vw,48px);padding-right:clamp(18px,4vw,48px);border-bottom-color:#e6e4d9}
+.dashboard-main{max-width:1180px;padding-top:42px;padding-bottom:76px}
+.dashboard-welcome{min-height:210px;padding:clamp(30px,5vw,52px);border-radius:4px;box-shadow:0 18px 42px rgba(11,61,50,.12);background:linear-gradient(115deg,#0b3d32 0%,#145342 70%,#1d604b 100%)}
+.dashboard-welcome:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.12;background-image:radial-gradient(#d9c48d 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(90deg,black,transparent 75%)}
+.dashboard-welcome:after{right:clamp(12px,5vw,60px);top:50%;transform:translateY(-50%);font-size:clamp(110px,16vw,190px);line-height:1}
+.dashboard-welcome .section-kicker{position:relative}
+.dashboard-welcome h1,.dashboard-welcome p{position:relative}
+.dashboard-welcome p{max-width:560px;line-height:1.9}
+.student-profile-panel,.student-announcements-panel,.notifications-panel{border-radius:5px;box-shadow:0 10px 28px rgba(25,57,43,.045)}
+.student-profile-panel{margin-top:18px;margin-bottom:34px}
+.dashboard-section-heading{margin-bottom:18px}
+.dashboard-section-heading h2{font-size:clamp(25px,3vw,31px);letter-spacing:-.02em}
+.dashboard-section-heading>div>p{font-size:11px;line-height:1.7;color:#859089;margin:-10px 0 0}
+.student-announcements-panel,.notifications-panel{margin-bottom:22px}
+.announcement-student-item{border-radius:3px;transition:border-color .18s,transform .18s}
+.announcement-student-item:hover{border-color:#d4c49d;transform:translateY(-1px)}
+.notification-item{border-radius:4px}
+.available-courses-panel{margin:28px 0 34px;padding:28px;background:#f2f1e9;border:1px solid #e5e2d7}
+.available-courses-panel .dashboard-section-heading{margin-bottom:20px}
+.available-courses-panel .dashboard-card{box-shadow:0 5px 16px rgba(25,57,43,.035);border-radius:4px}
+.dashboard-grid{gap:18px}
+.dashboard-grid>.dashboard-card{position:relative;min-height:190px;padding:25px;border-radius:4px;box-shadow:0 8px 22px rgba(25,57,43,.035);transition:transform .18s,border-color .18s,box-shadow .18s}
+.dashboard-grid>.dashboard-card:hover{transform:translateY(-2px);border-color:#d7c89f;box-shadow:0 13px 28px rgba(25,57,43,.07)}
+.dashboard-grid>.dashboard-card>span{border-radius:3px}
+.dashboard-grid>.dashboard-card h3{font-size:21px}
+.courses-dashboard-card{grid-column:1/-1}
+.courses-dashboard-card .my-course-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.my-course-item{border:1px solid #e9e6dc;border-left:3px solid #b69a5c;border-radius:3px;padding:15px 16px}
+.my-course-item:hover{border-color:#d6c69b;background:#f5f5ec}
+.dashboard-note{border-radius:4px;border:1px solid #e9e4d6;background:#f5f3e9}
+.dashboard-footer{background:#f8f7f1}
+@media(max-width:700px){
+ .dashboard-main{padding:28px 18px 50px}
+ .dashboard-welcome{min-height:190px;padding:28px 22px}
+ .dashboard-welcome:after{right:-8px;opacity:.06}
+ .courses-dashboard-card{grid-column:auto}
+ .courses-dashboard-card .my-course-list{grid-template-columns:1fr}
+ .available-courses-panel{padding:20px 16px}
+}
+@media(max-width:560px){
+ .dashboard-welcome h1{font-size:34px;max-width:300px}
+ .student-announcements-panel,.notifications-panel{border-radius:4px}
+ .dashboard-grid>.dashboard-card{padding:20px}
+}
