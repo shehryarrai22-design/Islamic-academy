@@ -101,6 +101,14 @@ export default function App() {
   const [enrollmentsNotice, setEnrollmentsNotice] = useState('')
   const [enrollmentSearch, setEnrollmentSearch] = useState('')
   const [enrollmentActionId, setEnrollmentActionId] = useState<string | null>(null)
+  const [announcements, setAnnouncements] = useState<any[]>([])
+  const [announcementsLoading, setAnnouncementsLoading] = useState(false)
+  const [announcementsNotice, setAnnouncementsNotice] = useState('')
+  const [announcementTitle, setAnnouncementTitle] = useState('')
+  const [announcementMessage, setAnnouncementMessage] = useState('')
+  const [announcementPublished, setAnnouncementPublished] = useState(true)
+  const [editingAnnouncementId, setEditingAnnouncementId] = useState<string | null>(null)
+  const [announcementBusy, setAnnouncementBusy] = useState(false)
 
   useEffect(() => {
     if (!supabase) {
@@ -271,6 +279,25 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase || !currentUser) {
+      setAnnouncements([])
+      return
+    }
+    let active = true
+    setAnnouncementsLoading(true)
+    setAnnouncementsNotice('')
+    supabase.from('announcements').select('id, title, message, is_published, created_at, updated_at')
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) setAnnouncementsNotice('Announcements could not be loaded. ' + error.message)
+        else setAnnouncements(data || [])
+        setAnnouncementsLoading(false)
+      })
+    return () => { active = false }
+  }, [currentUser?.id, userRole])
+
+  useEffect(() => {
+    if (!supabase || !currentUser) {
       setNotifications([])
       return
     }
@@ -389,6 +416,90 @@ export default function App() {
       setEnrollmentsNotice(error instanceof Error ? error.message : 'Could not remove this enrollment.')
     } finally {
       setEnrollmentActionId(null)
+    }
+  }
+
+  function startEditAnnouncement(item: any) {
+    setEditingAnnouncementId(item.id)
+    setAnnouncementTitle(item.title || '')
+    setAnnouncementMessage(item.message || '')
+    setAnnouncementPublished(Boolean(item.is_published))
+    setAnnouncementsNotice('Editing announcement: ' + item.title)
+  }
+
+  async function saveAnnouncement(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !['admin', 'super_admin'].includes(userRole)) return
+    setAnnouncementBusy(true)
+    setAnnouncementsNotice('')
+    try {
+      const values = {
+        title: announcementTitle.trim(),
+        message: announcementMessage.trim(),
+        is_published: announcementPublished,
+        updated_at: new Date().toISOString(),
+      }
+      const result = editingAnnouncementId
+        ? await supabase.from('announcements').update(values).eq('id', editingAnnouncementId)
+        : await supabase.from('announcements').insert({ ...values, created_by: currentUser.id })
+      if (result.error) throw result.error
+      const { data, error } = await supabase.from('announcements')
+        .select('id, title, message, is_published, created_at, updated_at')
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      setAnnouncements(data || [])
+      setAnnouncementTitle('')
+      setAnnouncementMessage('')
+      setAnnouncementPublished(true)
+      setEditingAnnouncementId(null)
+      setAnnouncementsNotice(editingAnnouncementId ? 'Announcement updated successfully.' : announcementPublished ? 'Announcement published. Students have been notified.' : 'Announcement saved as a draft.')
+    } catch (error) {
+      setAnnouncementsNotice(error instanceof Error ? error.message : 'Could not save this announcement.')
+    } finally {
+      setAnnouncementBusy(false)
+    }
+  }
+
+  async function toggleAnnouncementPublished(item: any) {
+    if (!supabase) return
+    setAnnouncementBusy(true)
+    setAnnouncementsNotice('')
+    try {
+      const { error } = await supabase.from('announcements')
+        .update({ is_published: !item.is_published, updated_at: new Date().toISOString() })
+        .eq('id', item.id)
+      if (error) throw error
+      const { data, error: loadError } = await supabase.from('announcements')
+        .select('id, title, message, is_published, created_at, updated_at')
+        .order('created_at', { ascending: false })
+      if (loadError) throw loadError
+      setAnnouncements(data || [])
+      setAnnouncementsNotice(item.is_published ? 'Announcement unpublished.' : 'Announcement published. Students have been notified.')
+    } catch (error) {
+      setAnnouncementsNotice(error instanceof Error ? error.message : 'Could not change announcement status.')
+    } finally {
+      setAnnouncementBusy(false)
+    }
+  }
+
+  async function deleteAnnouncement(item: any) {
+    if (!supabase || !window.confirm('Delete the announcement "' + item.title + '"? This cannot be undone.')) return
+    setAnnouncementBusy(true)
+    setAnnouncementsNotice('')
+    try {
+      const { error } = await supabase.from('announcements').delete().eq('id', item.id)
+      if (error) throw error
+      setAnnouncements(rows => rows.filter(row => row.id !== item.id))
+      if (editingAnnouncementId === item.id) {
+        setEditingAnnouncementId(null)
+        setAnnouncementTitle('')
+        setAnnouncementMessage('')
+      }
+      setAnnouncementsNotice('Announcement deleted.')
+    } catch (error) {
+      setAnnouncementsNotice(error instanceof Error ? error.message : 'Could not delete this announcement.')
+    } finally {
+      setAnnouncementBusy(false)
     }
   }
 
@@ -802,12 +913,13 @@ export default function App() {
                 ['students', 'Manage Students', 'View and manage student accounts.', <Users size={23} />],
                 ['teachers', 'Manage Teachers', 'Manage academy teacher accounts.', <GraduationCap size={23} />],
                 ['enrollments', 'Manage Enrollments', 'Review student course registrations.', <ShieldCheck size={23} />],
+                ['announcements', 'Manage Announcements', 'Publish important updates for all students.', <Bell size={23} />],
                 ['settings', 'Academy Settings', 'Configure academy information and preferences.', <Sparkles size={23} />],
                 ['dashboard', 'Dashboard Statistics', 'Return to your academy overview.', <CalendarDays size={23} />],
               ].map(([page, label, description, icon]) => <button type="button" className="admin-control-card" key={String(page)} onClick={() => setActiveAdminPage(String(page))}><span className="admin-control-card-icon">{icon}</span><strong>{label}</strong><small>{description}</small><span className="admin-card-arrow">Open section →</span></button>)}
             </div>
           </section>}
-          {activeAdminPage !== 'admin-home' && activeAdminPage !== 'dashboard' && ['admin', 'super_admin'].includes(userRole) && <div className="admin-subpage-heading"><div className="section-kicker">ADMIN WORKSPACE</div><h1>{({ courses: 'Manage Courses', lessons: 'Manage Lessons', students: 'Manage Students', teachers: 'Manage Teachers', enrollments: 'Manage Enrollments', settings: 'Academy Settings' } as Record<string, string>)[activeAdminPage]}</h1><p>Work on this section independently. Use Back to Admin Control to return to all options.</p></div>}
+          {activeAdminPage !== 'admin-home' && activeAdminPage !== 'dashboard' && ['admin', 'super_admin'].includes(userRole) && <div className="admin-subpage-heading"><div className="section-kicker">ADMIN WORKSPACE</div><h1>{({ courses: 'Manage Courses', lessons: 'Manage Lessons', students: 'Manage Students', teachers: 'Manage Teachers', enrollments: 'Manage Enrollments', settings: 'Academy Settings', announcements: 'Manage Announcements' } as Record<string, string>)[activeAdminPage]}</h1><p>Work on this section independently. Use Back to Admin Control to return to all options.</p></div>}
           {['admin', 'super_admin'].includes(userRole) && <section className="admin-dashboard" style={{ display: activeAdminPage === "dashboard" ? "block" : "none" }}>
             <div className="admin-dashboard-heading">
               <div><div className="section-kicker">AT A GLANCE</div><h2>Academy Dashboard</h2><p>Live overview of your academy records.</p></div>
@@ -916,6 +1028,26 @@ export default function App() {
               </table></div>
             })()}
           </section>}
+          {activeAdminPage === 'announcements' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel announcement-management">
+            <div className="section-kicker">COMMUNICATION CENTRE</div>
+            <h2>Manage Announcements</h2>
+            <p className="admin-intro">Share important academy updates with all registered students. Publishing an announcement automatically sends a notification.</p>
+            <form className="admin-lesson-form announcement-form" onSubmit={saveAnnouncement}>
+              <label>Announcement title<input value={announcementTitle} onChange={e => setAnnouncementTitle(e.target.value)} required maxLength={160} placeholder="e.g. Weekend class schedule" /></label>
+              <label>Announcement message<textarea value={announcementMessage} onChange={e => setAnnouncementMessage(e.target.value)} required rows={5} maxLength={5000} placeholder="Write the announcement for your students..." /></label>
+              <label className="admin-publish-toggle"><input type="checkbox" checked={announcementPublished} onChange={e => setAnnouncementPublished(e.target.checked)} /> Publish immediately and notify students</label>
+              <button className="admin-submit-button" type="submit" disabled={announcementBusy}>{announcementBusy ? 'Saving…' : editingAnnouncementId ? 'Save announcement changes' : announcementPublished ? 'Publish announcement' : 'Save draft'}</button>
+              {editingAnnouncementId && <button className="admin-cancel-edit" type="button" onClick={() => { setEditingAnnouncementId(null); setAnnouncementTitle(''); setAnnouncementMessage(''); setAnnouncementPublished(true); setAnnouncementsNotice('Editing cancelled.') }}>Cancel editing</button>}
+            </form>
+            {announcementsNotice && <p className="admin-notice" role="status">{announcementsNotice}</p>}
+            <div className="admin-existing-lessons">
+              <h3>All announcements ({announcements.length})</h3>
+              {announcementsLoading ? <p className="admin-empty-lessons">Loading announcements…</p> : announcements.length ? announcements.map((item: any) => <article className="admin-existing-lesson announcement-admin-item" key={item.id}>
+                <div className="admin-existing-info announcement-admin-info"><strong>{item.title}</strong><span className={item.is_published ? 'lesson-status published' : 'lesson-status unpublished'}>{item.is_published ? 'Published' : 'Draft'}</span><small>{item.created_at ? new Date(item.created_at).toLocaleString() : ''}</small><p>{item.message}</p></div>
+                <div className="admin-existing-actions"><button type="button" onClick={() => startEditAnnouncement(item)} disabled={announcementBusy}>Edit</button><button type="button" onClick={() => toggleAnnouncementPublished(item)} disabled={announcementBusy}>{item.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" className="delete-lesson-button" onClick={() => deleteAnnouncement(item)} disabled={announcementBusy}>Delete</button></div>
+              </article>) : <p className="admin-empty-lessons">No announcements yet. Create your first announcement above.</p>}
+            </div>
+          </section>}
           {activeAdminPage === 'enrollments' && ['admin', 'super_admin'].includes(userRole) && <section className="admin-panel enrollment-management">
             <div className="students-heading-row">
               <div><div className="section-kicker">STUDENT COURSE REGISTRATIONS</div><h2>Enrollment Management</h2><p className="admin-intro">Review student registrations and manage course access.</p></div>
@@ -975,6 +1107,12 @@ export default function App() {
               </form>}
             </div>
             {profileNotice && <p className="profile-notice" role="status">{profileNotice}</p>}
+          </section>
+          <section className="student-announcements-panel" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'block' }}>
+            <div className="dashboard-section-heading"><div><div className="section-kicker">FROM THE ACADEMY</div><h2><Bell size={21} /> Academy Announcements</h2><p>Important news and updates from your academy.</p></div><span className="notification-count">{announcements.length} updates</span></div>
+            {announcementsLoading ? <p>Loading announcements…</p> : announcementsNotice ? <p role="status">{announcementsNotice}</p> : announcements.filter(item => item.is_published).length ? <div className="announcement-student-list">
+              {announcements.filter(item => item.is_published).map((item: any) => <article className="announcement-student-item" key={item.id}><div className="announcement-student-date">{item.created_at ? new Date(item.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'ACADEMY UPDATE'}</div><h3>{item.title}</h3><p>{item.message}</p></article>)}
+            </div> : <div className="notifications-empty"><Bell size={22} /><p>No announcements have been published yet. Academy updates will appear here.</p></div>}
           </section>
           <section className="notifications-panel">
             <div className="dashboard-section-heading">
