@@ -23,7 +23,7 @@ const benefits = [
 
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [showLogin, setShowLogin] = useState(false)
+  const [showLogin, setShowLogin] = useState(true)
   const [isRegister, setIsRegister] = useState(false)
   const [forgotMode, setForgotMode] = useState(false)
   const [recoveryMode, setRecoveryMode] = useState(false)
