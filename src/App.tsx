@@ -1806,7 +1806,7 @@ export default function App() {
           <div className="hero-pattern" />
           <div className="hero-copy">
             <div className="eyebrow"><span /> YOUR JOURNEY TO KNOWLEDGE BEGINS HERE</div>
-            <h1>Grow your faith.<br /><em>Enrich your life.</em></h1>
+            <h1>Grow your faith.<br /><span className="heading-highlight">Enrich your life.</span></h1>
             <p className="hero-text">Discover a welcoming learning experience for Quran, Arabic and Islamic studies — guided by dedicated teachers, at a pace that works for you.</p>
             <div className="hero-actions">
               <a className="button-primary" href="#courses">Explore courses <ArrowRight size={17} /></a>
@@ -1832,7 +1832,7 @@ export default function App() {
 
         <section className="intro section-wrap" id="about">
           <div className="section-kicker">WELCOME TO OUR ACADEMY</div>
-          <h2>Knowledge that <em>nurtures the soul.</em></h2>
+          <h2>Knowledge that <span className="heading-highlight">nurtures the soul.</span></h2>
           <p className="section-lead">We believe learning should be personal, purposeful and accessible. Our academy brings students and teachers together in a supportive environment rooted in Islamic values.</p>
           <div className="benefit-grid" id="why-us">
             {benefits.map(({ icon: Icon, title, text }) => <article className="benefit" key={title}><span className="benefit-icon"><Icon size={22} /></span><h3>{title}</h3><p>{text}</p></article>)}
