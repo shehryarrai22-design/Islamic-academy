@@ -423,3 +423,15 @@
 .recording-player-controls label{display:flex;align-items:center;gap:10px;color:#355344;font-size:12px;font-weight:700}
 .recording-player-controls select{padding:8px 12px;border:1px solid #d8d5c9;border-radius:5px;background:#fff;color:#244638}
 @media(max-width:600px){.recording-player-modal{height:100dvh}.recording-player-modal iframe,.recording-player-modal video{min-height:220px}.recording-player-modal video{max-height:55vh}.recording-player-controls{justify-content:flex-start}}
+
+
+/* Student learning progress */
+.lesson-completion-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:13px;border-top:1px solid #e9e6dc}
+.lesson-completion-status{color:#8a7956;font-size:11px;font-weight:700}
+.lesson-completion-status.is-complete{color:#39704e}
+.lesson-completion-button{border:1px solid #b69a5c;border-radius:3px;background:#0b3d32;color:#fff;padding:9px 13px;font:700 10px 'DM Sans',sans-serif;cursor:pointer}
+.lesson-completion-button:disabled{opacity:.55;cursor:wait}
+.learning-progress-track{height:8px;overflow:hidden;border-radius:20px;background:#e9ece4;margin:14px 0 8px}
+.learning-progress-track span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#1c634b,#b69a5c);transition:width .25s ease}
+.learning-progress-percent{color:#35644a;font-size:12px}
+@media(max-width:560px){.lesson-completion-row{align-items:flex-start;flex-direction:column}.lesson-completion-button{width:100%}}
