@@ -62,6 +62,10 @@ export default function App() {
   const [lessonsLoading, setLessonsLoading] = useState(false)
   const [lessonsNotice, setLessonsNotice] = useState('')
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null)
+  const [lessonProgress, setLessonProgress] = useState<Record<string, any>>({})
+  const [courseLearningLessons, setCourseLearningLessons] = useState<any[]>([])
+  const [lessonProgressBusyId, setLessonProgressBusyId] = useState<string | null>(null)
+  const [lessonProgressNotice, setLessonProgressNotice] = useState('')
   const [userRole, setUserRole] = useState('')
   const [adminCourses, setAdminCourses] = useState<any[]>([])
   const [courseTitle, setCourseTitle] = useState('')
@@ -491,6 +495,53 @@ export default function App() {
     return () => { active = false }
   }, [currentUser?.id, selectedCourse?.id])
 
+  useEffect(() => {
+    if (!supabase || !currentUser) {
+      setLessonProgress({})
+      setCourseLearningLessons([])
+      return
+    }
+    let active = true
+    async function loadLearningProgress() {
+      const courseIds = myCourses.filter((course: any) => canOpenEnrolledCourse(course.enrollmentStatus)).map((course: any) => course.id)
+      if (!courseIds.length) {
+        setCourseLearningLessons([])
+        setLessonProgress({})
+        return
+      }
+      const [lessonsResult, progressResult] = await Promise.all([
+        supabase.from('lessons').select('id, course_id, title').in('course_id', courseIds).eq('is_published', true),
+        supabase.from('student_lesson_progress').select('lesson_id, is_completed, completed_at, last_opened_at').eq('student_id', currentUser.id),
+      ])
+      if (!active) return
+      if (lessonsResult.error) setLessonProgressNotice('Learning progress could not be loaded: ' + lessonsResult.error.message)
+      else setCourseLearningLessons(lessonsResult.data || [])
+      if (progressResult.error) setLessonProgressNotice('Learning progress could not be loaded: ' + progressResult.error.message)
+      else setLessonProgress(Object.fromEntries((progressResult.data || []).map((row: any) => [row.lesson_id, row])))
+    }
+    loadLearningProgress().catch(error => {
+      if (active) setLessonProgressNotice(error instanceof Error ? error.message : 'Learning progress could not be loaded.')
+    })
+    return () => { active = false }
+  }, [currentUser?.id, myCourses])
+
+  async function markLessonCompleted(lesson: any) {
+    if (!supabase || !currentUser || !lesson?.id) return
+    setLessonProgressBusyId(lesson.id)
+    setLessonProgressNotice('')
+    const alreadyCompleted = Boolean(lessonProgress[lesson.id]?.is_completed)
+    const values = {
+      student_id: currentUser.id,
+      lesson_id: lesson.id,
+      is_completed: !alreadyCompleted,
+      completed_at: alreadyCompleted ? null : new Date().toISOString(),
+      last_opened_at: new Date().toISOString(),
+    }
+    const { error } = await supabase.from('student_lesson_progress').upsert(values, { onConflict: 'student_id,lesson_id' })
+    if (error) setLessonProgressNotice(error.message)
+    else setLessonProgress(current => ({ ...current, [lesson.id]: values }))
+    setLessonProgressBusyId(null)
+  }
 
   function startEditClass(item: any) {
     setEditingClassId(item.id)
@@ -1692,7 +1743,7 @@ export default function App() {
             <p>{selectedCourse.description || 'Your course information will be provided by the academy.'}</p>
             <span className={"course-detail-status status-" + (selectedCourse.enrollmentStatus || "pending").toLowerCase()}>{getEnrollmentStatusLabel(selectedCourse.enrollmentStatus)}</span>{!canOpenEnrolledCourse(selectedCourse.enrollmentStatus) && <p className="course-access-message">{selectedCourse.enrollmentStatus === "rejected" ? "This request was not approved. Please contact the academy for help." : "Your request is waiting for admin approval. Course lessons will unlock once it is approved."}</p>}
             <div className="course-lessons-heading"><h3>Course lessons</h3>
-              {lessonsLoading ? <p>Loading lessons…</p> : lessonsNotice ? <p role="status">{lessonsNotice}</p> : lessons.length ? <div className="lesson-list">{lessons.map((lesson: any, index: number) => <article className={expandedLessonId === lesson.id ? 'lesson-item lesson-item-open' : 'lesson-item'} key={lesson.id}><div className="lesson-number">{index + 1}</div><div className="lesson-body"><button type="button" className="lesson-open-button" aria-expanded={expandedLessonId === lesson.id} onClick={() => setExpandedLessonId(current => current === lesson.id ? null : lesson.id)}><span>{lesson.title}</span><span className="lesson-open-label">{expandedLessonId === lesson.id ? 'Close lesson −' : 'Open lesson +'}</span></button>{expandedLessonId === lesson.id && <div className="lesson-expanded">{lesson.description && <p>{lesson.description}</p>}{lesson.content && <div className="lesson-content">{lesson.content}</div>}<div className="lesson-links">{lesson.video_url && <a href={lesson.video_url} target="_blank" rel="noreferrer"><PlayCircle size={14} /> Watch lesson</a>}{lesson.pdf_url && <a href={lesson.pdf_url} target="_blank" rel="noreferrer"><BookMarked size={14} /> Open PDF</a>}{!lesson.content && !lesson.video_url && !lesson.pdf_url && <p>Lesson details will be added by the academy.</p>}</div></div>}</div></article>)}</div> : <p>No lessons have been published for this course yet.</p>}
+              {lessonsLoading ? <p>Loading lessons…</p> : lessonsNotice ? <p role="status">{lessonsNotice}</p> : lessons.length ? <div className="lesson-list">{lessons.map((lesson: any, index: number) => <article className={expandedLessonId === lesson.id ? 'lesson-item lesson-item-open' : 'lesson-item'} key={lesson.id}><div className="lesson-number">{index + 1}</div><div className="lesson-body"><button type="button" className="lesson-open-button" aria-expanded={expandedLessonId === lesson.id} onClick={() => setExpandedLessonId(current => current === lesson.id ? null : lesson.id)}><span>{lesson.title}</span><span className="lesson-open-label">{expandedLessonId === lesson.id ? 'Close lesson −' : 'Open lesson +'}</span></button>{expandedLessonId === lesson.id && <div className="lesson-expanded">{lesson.description && <p>{lesson.description}</p>}{lesson.content && <div className="lesson-content">{lesson.content}</div>}<div className="lesson-links">{lesson.video_url && <a href={lesson.video_url} target="_blank" rel="noreferrer"><PlayCircle size={14} /> Watch lesson</a>}{lesson.pdf_url && <a href={lesson.pdf_url} target="_blank" rel="noreferrer"><BookMarked size={14} /> Open PDF</a>}{!lesson.content && !lesson.video_url && !lesson.pdf_url && <p>Lesson details will be added by the academy.</p>}</div><div className="lesson-completion-row"><span className={lessonProgress[lesson.id]?.is_completed ? 'lesson-completion-status is-complete' : 'lesson-completion-status'}>{lessonProgress[lesson.id]?.is_completed ? 'Completed' : 'Not completed yet'}</span><button type="button" className="lesson-completion-button" onClick={() => markLessonCompleted(lesson)} disabled={lessonProgressBusyId === lesson.id}>{lessonProgressBusyId === lesson.id ? 'Saving…' : lessonProgress[lesson.id]?.is_completed ? 'Mark as incomplete' : 'Mark as completed'}</button></div></div>}</div></article>)}</div> : <p>No lessons have been published for this course yet.</p>}
             </div>
           </section> : <div className="dashboard-grid" style={{ display: ['admin', 'super_admin'].includes(userRole) ? 'none' : 'grid' }}>
             <article className="dashboard-card courses-dashboard-card"><span><BookOpen size={21} /></span><h3>My Courses</h3>
@@ -1715,7 +1766,7 @@ export default function App() {
                 <p>{record.class_sessions?.scheduled_at ? new Date(record.class_sessions.scheduled_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : record.marked_at ? new Date(record.marked_at).toLocaleDateString() : 'Date not available'}</p>
               </div>)}</div> : <p>No attendance records have been added yet.</p>}
               <small>RECORD</small></article>
-            <article className="dashboard-card"><span><GraduationCap size={21} /></span><h3>Learning Progress</h3><p>Follow your lesson completion and progress through each course.</p><small>PROGRESS</small></article>
+            <article className="dashboard-card learning-progress-card"><span><GraduationCap size={21} /></span><h3>Learning Progress</h3>{lessonProgressNotice ? <p role="status">{lessonProgressNotice}</p> : <><p>{Object.values(lessonProgress).filter((row: any) => row.is_completed && courseLearningLessons.some(lesson => lesson.id === row.lesson_id)).length} of {courseLearningLessons.length} lessons completed across your enrolled courses.</p><div className="learning-progress-track"><span style={{ width: (courseLearningLessons.length ? Math.round(Object.values(lessonProgress).filter((row: any) => row.is_completed && courseLearningLessons.some(lesson => lesson.id === row.lesson_id)).length / courseLearningLessons.length * 100) : 0) + '%' }} /></div><strong className="learning-progress-percent">{courseLearningLessons.length ? Math.round(Object.values(lessonProgress).filter((row: any) => row.is_completed && courseLearningLessons.some(lesson => lesson.id === row.lesson_id)).length / courseLearningLessons.length * 100) : 0}% complete</strong></>}<small>PROGRESS</small></article>
           </div>}
           {activeRecording && <div className="jitsi-modal-backdrop" role="dialog" aria-modal="true" aria-label={activeRecording.title + ' recording'}><section className="jitsi-modal recording-player-modal"><header className="jitsi-modal-header"><div><span className="section-kicker">RECORDED CLASS</span><h2>{activeRecording.title}</h2></div><button type="button" className="jitsi-close-button" onClick={() => setActiveRecording(null)} aria-label="Close recording"><X size={20} /></button></header>
             {recordingPlayerLoading ? <p className="admin-empty-lessons">Preparing your video…</p> : activeRecordingUrl ? activeRecording.source_type === 'youtube' ? <iframe title={activeRecording.title} src={activeRecordingUrl} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /> : <><video controls playsInline autoPlay src={activeRecordingUrl} onLoadedMetadata={e => { const saved = studentRecordingProgress[activeRecording.id]?.watched_seconds || 0; if (saved > 0 && saved < e.currentTarget.duration - 5) e.currentTarget.currentTime = saved }} onPause={e => saveRecordingProgress(activeRecording, e.currentTarget.currentTime, false)} onEnded={e => saveRecordingProgress(activeRecording, e.currentTarget.currentTime, true)} /><div className="recording-player-controls"><label>Playback speed <select value={recordingPlaybackRate} onChange={e => { const rate = Number(e.target.value); setRecordingPlaybackRate(rate); const video = document.querySelector('.recording-player-modal video') as HTMLVideoElement | null; if (video) video.playbackRate = rate }}><option value="0.5">0.5×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label></div></> : <p className="admin-notice">The recording could not be opened. Please try again later.</p>}
