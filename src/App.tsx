@@ -501,6 +501,7 @@ export default function App() {
       setCourseLearningLessons([])
       return
     }
+    const client = supabase
     let active = true
     async function loadLearningProgress() {
       const courseIds = myCourses.filter((course: any) => canOpenEnrolledCourse(course.enrollmentStatus)).map((course: any) => course.id)
@@ -510,8 +511,8 @@ export default function App() {
         return
       }
       const [lessonsResult, progressResult] = await Promise.all([
-        supabase.from('lessons').select('id, course_id, title').in('course_id', courseIds).eq('is_published', true),
-        supabase.from('student_lesson_progress').select('lesson_id, is_completed, completed_at, last_opened_at').eq('student_id', currentUser.id),
+        client.from('lessons').select('id, course_id, title').in('course_id', courseIds).eq('is_published', true),
+        client.from('student_lesson_progress').select('lesson_id, is_completed, completed_at, last_opened_at').eq('student_id', currentUser.id),
       ])
       if (!active) return
       if (lessonsResult.error) setLessonProgressNotice('Learning progress could not be loaded: ' + lessonsResult.error.message)
